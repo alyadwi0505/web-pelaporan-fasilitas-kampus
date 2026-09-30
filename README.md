@@ -213,3 +213,68 @@ Setiap anggota diharapkan:
 - Membuat Pull Request setelah pekerjaan selesai.
 - Melakukan review sebelum perubahan di-merge.
 - Menutup issue setelah pekerjaan selesai dan sudah di-merge.
+
+## 📂 File Kode yang Berhasil Dibuat
+
+### 💻 Backend — Laravel Core, API, Migration & Controllers
+
+Berikut merupakan file utama yang telah dibuat untuk menangani database, autentikasi, API, laporan kerusakan, dan pengelolaan laporan oleh Admin.
+
+1. **`app/Models/User.php`**  
+   Model User yang digunakan untuk mengelola data pengguna, relasi dengan laporan, serta helper untuk membedakan role `admin` dan `mahasiswa`.
+
+2. **`app/Models/Report.php`**  
+   Model Laporan Kerusakan yang menyimpan data kategori fasilitas, gedung, lantai, ruangan, deskripsi, foto, dan status laporan.
+
+3. **`database/migrations/2026_01_01_000001_create_users_table.php`**  
+   Migration untuk membuat tabel `users` sebagai tempat penyimpanan data pengguna.
+
+4. **`database/migrations/2026_01_01_000002_create_reports_table.php`**  
+   Migration untuk membuat tabel `reports`, termasuk relasi `user_id` dengan tabel `users` dan status laporan.
+
+5. **`app/Http/Controllers/AuthController.php`**  
+   Controller yang menangani proses autentikasi pengguna, termasuk Login dan Token Authentication menggunakan Laravel Sanctum.
+
+6. **`app/Http/Controllers/ReportController.php`**  
+   Controller yang menangani pengajuan laporan mahasiswa, pengambilan data laporan, serta upload foto kerusakan.
+
+7. **`app/Http/Controllers/AdminReportController.php`**  
+   Controller yang menangani pengelolaan laporan oleh Admin, termasuk melihat laporan dan memperbarui status laporan.
+
+8. **`routes/web.php`**  
+   Berisi routing untuk halaman web aplikasi berbasis Laravel Blade.
+
+9. **`routes/api.php`**  
+   Berisi routing REST API yang digunakan untuk komunikasi antara aplikasi dengan backend serta authentication menggunakan Sanctum.
+
+
+### 🖥️ Frontend — Laravel Blade Views & Tailwind CSS
+
+Frontend aplikasi menggunakan Laravel Blade dan Tailwind CSS untuk membangun tampilan halaman yang digunakan oleh mahasiswa dan Admin.
+
+1. **`resources/views/layouts/app.blade.php`**  
+   Master layout yang digunakan oleh halaman aplikasi, termasuk Navbar, informasi role user, Toast Alert, dan konfigurasi Tailwind CSS.
+
+2. **`resources/views/auth/login.blade.php`**  
+   Halaman Login yang digunakan oleh mahasiswa dan Admin untuk masuk ke dalam sistem.
+
+3. **`resources/views/reports/create.blade.php`**  
+   Form pengajuan laporan kerusakan fasilitas yang dilengkapi dengan fitur Instant Image Preview menggunakan JavaScript.
+
+4. **`resources/views/reports/index.blade.php`**  
+   Dashboard Mahasiswa yang menampilkan ringkasan laporan, daftar laporan milik mahasiswa, dan status laporan.
+
+5. **`resources/views/admin/dashboard.blade.php`**  
+   Dashboard Admin yang menampilkan seluruh laporan mahasiswa, filter berdasarkan status, serta fitur untuk memperbarui status laporan.
+
+
+## 🚀 Cara Menjalankan Project
+
+Ikuti langkah berikut untuk menjalankan project secara lokal.
+
+### 1. Install Dependency
+
+Pastikan PHP, Composer, dan database sudah tersedia pada komputer.
+
+```bash
+composer install
