@@ -2,10 +2,11 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\RegisterController;
+use App\Http\Controllers\Api\ReportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Endpoint lama tetap tersedia.
+// Endpoint register lama tetap tersedia.
 Route::post('/register', [RegisterController::class, 'store']);
 
 // Endpoint autentikasi.
@@ -19,6 +20,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
+    Route::post('/reports', [ReportController::class, 'store']);
+    Route::get('/reports/my-reports', [ReportController::class, 'myReports']);
 
     // Endpoint contoh khusus Admin.
     Route::get('/admin/check', function () {
