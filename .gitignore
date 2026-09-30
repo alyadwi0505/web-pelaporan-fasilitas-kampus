@@ -1,0 +1,14 @@
+# Laravel project - local only
+.env
+.env.example
+app/
+artisan
+bootstrap/
+composer.json
+composer.lock
+database/
+public/
+resources/
+routes/
+storage/
+vendor/
