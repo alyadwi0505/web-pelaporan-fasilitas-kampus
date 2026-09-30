@@ -1,11 +1,40 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AdminReportController;
 use App\Http\Controllers\Api\RegisterController;
+use App\Http\Controllers\Api\ReportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+// Endpoint register lama tetap tersedia.
 Route::post('/register', [RegisterController::class, 'store']);
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// Endpoint autentikasi.
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [RegisterController::class, 'store']);
+    Route::post('/login', [AuthController::class, 'login']);
+});
+
+// Endpoint yang memerlukan token Sanctum.
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    Route::post('/reports', [ReportController::class, 'store']);
+    Route::get('/reports/my-reports', [ReportController::class, 'myReports']);
+
+    // Endpoint contoh khusus Admin.
+    Route::get('/admin/check', function () {
+        return response()->json([
+            'message' => 'Akses admin berhasil.',
+        ]);
+    })->middleware('admin');
+
+    // Endpoint pengelolaan laporan khusus Admin.
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/reports', [AdminReportController::class, 'index']);
+        Route::patch('/reports/{id}/status', [AdminReportController::class, 'updateStatus']);
+    });
+});
