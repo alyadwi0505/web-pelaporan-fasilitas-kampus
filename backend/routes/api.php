@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AdminReportController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ReportController;
 use Illuminate\Http\Request;
@@ -30,4 +31,10 @@ Route::middleware('auth:sanctum')->group(function () {
             'message' => 'Akses admin berhasil.',
         ]);
     })->middleware('admin');
+
+    // Endpoint pengelolaan laporan khusus Admin.
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/reports', [AdminReportController::class, 'index']);
+        Route::patch('/reports/{id}/status', [AdminReportController::class, 'updateStatus']);
+    });
 });
