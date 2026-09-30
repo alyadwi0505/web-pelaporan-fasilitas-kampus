@@ -24,7 +24,9 @@ Tanggung jawab utama:
 * Membuat sistem login dan autentikasi.
 * Mengelola data pengguna.
 * Mengelola data laporan kerusakan.
+* Mengelola data lokasi fasilitas, seperti gedung, lantai, dan ruangan.
 * Mengelola upload dan penyimpanan foto laporan.
+* Mengelola deskripsi kerusakan.
 * Mengatur perubahan status laporan.
 * Memastikan data yang dikirim dan diterima oleh sistem berjalan dengan benar.
 * Melakukan pengujian API dan memperbaiki bug pada sisi backend.
@@ -41,6 +43,7 @@ Tanggung jawab utama:
 * Menentukan layout, warna, typography, button, form, dan komponen lainnya.
 * Memastikan desain mudah dipahami dan digunakan oleh user.
 * Menyiapkan desain untuk halaman user dan admin.
+* Merancang form pelaporan yang memuat informasi kerusakan dan lokasi fasilitas.
 * Menyesuaikan desain berdasarkan hasil diskusi dan kebutuhan sistem.
 
 ### 🖥️ Frontend Developer
@@ -52,6 +55,9 @@ Tanggung jawab utama:
 * Mengimplementasikan desain dari Figma ke dalam website.
 * Membuat halaman dan komponen website.
 * Membuat form input laporan.
+* Membuat input lokasi kerusakan, seperti gedung, lantai, dan ruangan.
+* Membuat input deskripsi kerusakan.
+* Membuat fitur upload foto kerusakan.
 * Membuat halaman dashboard user dan admin.
 * Menghubungkan frontend dengan API backend.
 * Menampilkan data dari backend ke dalam website.
@@ -74,7 +80,12 @@ UI/UX merancang tampilan dan alur pengguna, kemudian Frontend mengimplementasika
 * Login
 * Dashboard
 * Membuat laporan kerusakan
-* Upload foto kerusakan
+* Memilih atau mengisi lokasi kerusakan
+* Mengisi gedung tempat kerusakan
+* Mengisi lantai tempat kerusakan
+* Mengisi ruangan tempat kerusakan
+* Menuliskan deskripsi kerusakan secara detail
+* Upload foto kerusakan sebagai bukti
 * Melihat detail laporan
 * Melihat status laporan
 * Melihat riwayat laporan
@@ -85,8 +96,31 @@ UI/UX merancang tampilan dan alur pengguna, kemudian Frontend mengimplementasika
 * Dashboard admin
 * Melihat daftar laporan
 * Melihat detail laporan
+* Melihat lokasi kerusakan
+* Melihat foto dan deskripsi kerusakan
 * Mengubah status laporan
 * Mengelola laporan
+* Memberikan tindak lanjut terhadap laporan
+
+## 📝 Informasi yang Dibutuhkan Saat Membuat Laporan
+
+Setiap laporan kerusakan dapat berisi:
+
+* **Kategori fasilitas** — jenis fasilitas yang mengalami kerusakan.
+* **Lokasi/Gedung** — gedung tempat fasilitas berada.
+* **Lantai** — lantai tempat kerusakan berada.
+* **Ruangan** — nomor atau nama ruangan tempat kerusakan berada.
+* **Deskripsi kerusakan** — penjelasan mengenai kerusakan yang terjadi.
+* **Foto kerusakan** — foto sebagai bukti atau pendukung laporan.
+
+Contoh:
+
+> **Fasilitas:** AC
+> **Gedung:** Gedung A
+> **Lantai:** 3
+> **Ruangan:** Lab Komputer 301
+> **Deskripsi:** AC tidak menyala dan mengeluarkan suara saat dinyalakan.
+> **Foto:** Foto kondisi AC.
 
 ## 🔀 Status Laporan
 
