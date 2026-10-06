@@ -1,0 +1,126 @@
+import React, { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { ProtectedRoute } from './routes/ProtectedRoute';
+
+import { Navbar } from './components/common/Navbar';
+import { Sidebar } from './components/common/Sidebar';
+
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { StudentDashboard } from './pages/StudentDashboard';
+import { CreateReport } from './pages/CreateReport';
+import { AdminDashboard } from './pages/AdminDashboard';
+import { NotFound } from './pages/NotFound';
+
+function DashboardLayout({ children, title }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  return (
+    <div className="app-layout">
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="main-wrapper">
+        <Navbar onToggleSidebar={() => setSidebarOpen(true)} title={title} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function RootRedirect() {
+  const { user, isAuthenticated, loading } = useAuth();
+
+  if (loading) return null;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+  return <Navigate to="/dashboard" replace />;
+}
+
+function PublicAuthRoute({ children }) {
+  const { user, isAuthenticated, loading } = useAuth();
+
+  if (loading) return null;
+  if (isAuthenticated) {
+    if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ToastProvider>
+          <Routes>
+            {/* Root redirect */}
+            <Route path="/" element={<RootRedirect />} />
+
+            {/* Public routes */}
+            <Route
+              path="/login"
+              element={
+                <PublicAuthRoute>
+                  <Login />
+                </PublicAuthRoute>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <PublicAuthRoute>
+                  <Register />
+                </PublicAuthRoute>
+              }
+            />
+
+            {/* Mahasiswa Protected Routes */}
+            <Route element={<ProtectedRoute allowedRoles={['mahasiswa']} />}>
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardLayout title="Dashboard Pelaporan Mahasiswa">
+                    <StudentDashboard />
+                  </DashboardLayout>
+                }
+              />
+              <Route
+                path="/reports/create"
+                element={
+                  <DashboardLayout title="Pengajuan Laporan Fasilitas">
+                    <CreateReport />
+                  </DashboardLayout>
+                }
+              />
+            </Route>
+
+            {/* Admin Protected Routes */}
+            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+              <Route
+                path="/admin"
+                element={
+                  <DashboardLayout title="Portal Administrasi & Sarana Kampus">
+                    <AdminDashboard />
+                  </DashboardLayout>
+                }
+              />
+            </Route>
+
+            {/* Catch-all 404 */}
+            <Route
+              path="*"
+              element={
+                <DashboardLayout title="Halaman Tidak Ditemukan">
+                  <NotFound />
+                </DashboardLayout>
+              }
+            />
+          </Routes>
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
+
+export default App;

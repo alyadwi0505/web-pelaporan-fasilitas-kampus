@@ -15,12 +15,12 @@ Gunakan template di bawah ini untuk membuat **GitHub Issues** bagi **Frontend De
 Setup struktur folder project, penanganan routing, tema/styling base, serta komponen umum yang akan digunakan di seluruh halaman.
 
 #### 🎯 Acceptance Criteria
-- [ ] Inisialisasi framework / setup router (Login, Dashboard Mahasiswa, Form Laporan, Dashboard Admin).
-- [ ] Buat reusable UI components:
+- [x] Inisialisasi framework / setup router (Login, Dashboard Mahasiswa, Form Laporan, Dashboard Admin).
+- [x] Buat reusable UI components:
   - Header / Navbar (User Profile Info + Logout Button)
   - Sidebar Navigasi
   - Button, Input Field, Select Dropdown, Modal, Badge Status
-- [ ] Setup Toast Notification untuk alert sukses / error API.
+- [x] Setup Toast Notification untuk alert sukses / error API.
 
 ---
 
@@ -34,11 +34,11 @@ Setup struktur folder project, penanganan routing, tema/styling base, serta komp
 Buat tampilan halaman Login, form validation, simpan token JWT di LocalStorage/Cookie, serta atur proteksi halaman berdasarkan login & role pengguna.
 
 #### 🎯 Acceptance Criteria
-- [ ] Halaman Login responsive (Form Email & Password).
-- [ ] Client-side validation (format email, password required).
-- [ ] Hubungkan form dengan `POST /api/auth/login`.
-- [ ] Simpan token & user role.
-- [ ] Protected route: Mahasiswa tidak bisa buka halaman Admin, User yang belum login otomatis dipindah ke `/login`.
+- [x] Halaman Login responsive (Form Email & Password).
+- [x] Client-side validation (format email, password required).
+- [x] Hubungkan form dengan `POST /api/auth/login`.
+- [x] Simpan token & user role.
+- [x] Protected route: Mahasiswa tidak bisa buka halaman Admin, User yang belum login otomatis dipindah ke `/login`.
 
 ---
 
@@ -52,17 +52,17 @@ Buat tampilan halaman Login, form validation, simpan token JWT di LocalStorage/C
 Buat halaman / form pelaporan kerusakan fasilitas kampus lengkap dengan dropdown lokasi, deskripsi, upload foto preview, dan kirim data ke API Backend.
 
 #### 🎯 Acceptance Criteria
-- [ ] Form memuat input:
+- [x] Form memuat input:
   - Kategori Fasilitas (Select)
   - Gedung (Select / Input)
   - Lantai (Select / Input)
   - Ruangan (Input Text)
   - Deskripsi Kerusakan (Textarea with char count)
   - Upload Foto (Drag & Drop / File input with image preview)
-- [ ] Validasi form client-side (semua field required).
-- [ ] Loading state saat tombol submit ditekan.
-- [ ] Integrasi dengan API `POST /api/reports`.
-- [ ] Toast notification saat laporan berhasil/gagal dikirim.
+- [x] Validasi form client-side (semua field required).
+- [x] Loading state saat tombol submit ditekan.
+- [x] Integrasi dengan API `POST /api/reports`.
+- [x] Toast notification saat laporan berhasil/gagal dikirim.
 
 #### 💡 Code Example Reference (React/Vite Component snippet)
 ```jsx
@@ -140,15 +140,15 @@ export function ReportForm() {
 Buat tampilan Dashboard Mahasiswa untuk menampilkan statistik ringkas laporan milik mahasiswa tersebut dan daftar kartu/tabel status laporan.
 
 #### 🎯 Acceptance Criteria
-- [ ] Tampilkan Card Stat (Total Laporan, Diproses, Selesai).
-- [ ] Tampilkan List / Grid Card Laporan Saya.
-- [ ] Badge status warna yang jelas:
+- [x] Tampilkan Card Stat (Total Laporan, Diproses, Selesai).
+- [x] Tampilkan List / Grid Card Laporan Saya.
+- [x] Badge status warna yang jelas:
   - 🟡 `Diajukan` (Kuning/Warning)
   - 🔵 `Diverifikasi` (Biru Info)
   - 🟣 `Diproses` (Ungu/Primary)
   - 🟢 `Selesai` (Hijau/Success)
-- [ ] Tombol "Lihat Detail" untuk melihat rincian laporan & bukti foto.
-- [ ] Integrasi dengan API `GET /api/reports/my-reports`.
+- [x] Tombol "Lihat Detail" untuk melihat rincian laporan & bukti foto.
+- [x] Integrasi dengan API `GET /api/reports/my-reports`.
 
 ---
 
@@ -162,7 +162,7 @@ Buat tampilan Dashboard Mahasiswa untuk menampilkan statistik ringkas laporan mi
 Buat halaman Dashboard Admin tempat petugas melihat seluruh laporan mahasiswa, memfilter berdasarkan gedung/status, dan merubah status laporan.
 
 #### 🎯 Acceptance Criteria
-- [ ] Table View seluruh laporan mahasiswa.
-- [ ] Filter dropdown berdasarkan status (`Diajukan`, `Diverifikasi`, `Diproses`, `Selesai`).
-- [ ] Modal / Popover aksi ubah status laporan.
-- [ ] Integrasi dengan API `GET /api/admin/reports` dan `PATCH /api/admin/reports/:id/status`.
+- [x] Table View seluruh laporan mahasiswa.
+- [x] Filter dropdown berdasarkan status (`Diajukan`, `Diverifikasi`, `Diproses`, `Selesai`).
+- [x] Modal / Popover aksi ubah status laporan.
+- [x] Integrasi dengan API `GET /api/admin/reports` dan `PATCH /api/admin/reports/:id/status`.
