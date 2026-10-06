@@ -186,30 +186,23 @@ export function AdminDashboard() {
 
       {/* Filter and Search Bar */}
       <div className="card" style={{ marginBottom: '24px' }}>
-        <div className="card-body" style={{ padding: '20px' }}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '16px',
-            }}
-          >
+        <div className="card-body" style={{ padding: '16px 20px' }}>
+          <div className="admin-filters-grid">
             {/* Search */}
-            <div style={{ position: 'relative' }}>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <Search
                 size={18}
                 style={{
                   position: 'absolute',
-                  left: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
+                  left: '14px',
                   color: 'var(--text-muted)',
+                  pointerEvents: 'none',
                 }}
               />
               <input
                 type="text"
                 className="form-control"
-                style={{ paddingLeft: '38px' }}
+                style={{ paddingLeft: '40px' }}
                 placeholder="Cari pelapor, fasilitas, atau ruangan..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
