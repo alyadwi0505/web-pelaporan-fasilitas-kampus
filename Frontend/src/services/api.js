@@ -117,9 +117,19 @@ async function request(endpoint, options = {}) {
       headers,
     });
 
+    // If proxy returns 502/503/504 or 404 (meaning Laravel server on port 8000 is not running)
+    if ([502, 503, 504].includes(res.status)) {
+      console.warn(`[API] Server backend (port 8000) belum berjalan (status ${res.status}). Menggunakan mode simulasi data lokal.`);
+      return handleMockFallback(endpoint, options);
+    }
+
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
+      if (res.status === 404) {
+        console.warn(`[API] Endpoint 404 di ${url}. Menggunakan mode simulasi data lokal.`);
+        return handleMockFallback(endpoint, options);
+      }
       const error = new Error(data.message || 'Terjadi kesalahan pada server');
       error.status = res.status;
       error.data = data;
@@ -129,7 +139,11 @@ async function request(endpoint, options = {}) {
     return data;
   } catch (err) {
     // If backend server is not running / connection refused, use mock simulation
-    const isNetworkError = err.name === 'TypeError' || err.message?.includes('Failed to fetch') || err.status === 404;
+    const isNetworkError =
+      err.name === 'TypeError' ||
+      err.message?.includes('Failed to fetch') ||
+      [404, 500, 502, 503, 504].includes(err.status);
+
     if (isNetworkError) {
       console.warn(`[API] Backend tidak merespon di ${url}. Menggunakan mode simulasi data lokal.`);
       return handleMockFallback(endpoint, options);

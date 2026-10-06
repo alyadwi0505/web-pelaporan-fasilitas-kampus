@@ -52,13 +52,29 @@ export function Login() {
     }
   };
 
-  const handleQuickLogin = (role) => {
-    if (role === 'admin') {
-      setEmail('admin@example.com');
-      setPassword('Admin123!');
-    } else {
-      setEmail('mahasiswa@example.com');
-      setPassword('Mahasiswa123!');
+  const handleQuickLogin = async (role) => {
+    const creds =
+      role === 'admin'
+        ? { email: 'admin@example.com', password: 'Admin123!' }
+        : { email: 'mahasiswa@example.com', password: 'Mahasiswa123!' };
+
+    setEmail(creds.email);
+    setPassword(creds.password);
+    setErrors({});
+    setLoading(true);
+
+    try {
+      const user = await login(creds.email, creds.password);
+      showToast(`Login demo berhasil sebagai ${user.name}!`, 'success');
+      if (user.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate('/dashboard');
+      }
+    } catch (err) {
+      showToast(err.message || 'Login gagal.', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
