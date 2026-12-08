@@ -2,10 +2,13 @@ import React from 'react';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
 import { ReportTimeline } from './ReportTimeline';
-import { Building2, Layers, MapPin, Calendar, User, FileText, Image as ImageIcon } from 'lucide-react';
+import { UrgencyBadge } from './ReportUrgency';
+import { REPORT_STATUSES, REPORT_TYPES, reportLocation } from '../../services/reportLabels';
+import { MapPin, Calendar, User, FileText, Image as ImageIcon } from 'lucide-react';
 
 export function ReportDetailModal({ isOpen, onClose, report }) {
   if (!report) return null;
+  const location = reportLocation(report);
 
   const formatDate = (dateString) => {
     if (!dateString) return '-';
@@ -39,7 +42,16 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
             <Badge status={report.status} />
           </div>
           <ReportTimeline currentStatus={report.status} />
+          <p className="report-form-help">{REPORT_STATUSES[report.status]?.description}</p>
+          {report.type === 'complaint' && <div className="report-urgency"><UrgencyBadge urgency={report.urgency} /></div>}
         </div>
+
+        {report.admin_note && (
+          <section style={{ padding: '14px 16px', borderRadius: 'var(--radius-md)', background: 'var(--primary-50)', border: '1px solid var(--primary-100)' }}>
+            <h3 style={{ fontSize: '0.9rem', color: 'var(--primary-700)', marginBottom: '6px' }}>Keterangan admin</h3>
+            <p style={{ fontSize: '0.92rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{report.admin_note}</p>
+          </section>
+        )}
 
         {/* Location Grid */}
         <div
@@ -54,31 +66,18 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600 }}>
-              <Building2 size={15} /> Gedung
-            </div>
-            <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>{report.gedung}</div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600 }}>
-              <Layers size={15} /> Lantai
-            </div>
-            <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>{report.lantai}</div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600 }}>
-              <MapPin size={15} /> Ruangan
-            </div>
-            <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>{report.ruangan}</div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600 }}>
-              <FileText size={15} /> Kategori
+              <FileText size={15} aria-hidden="true" /> {REPORT_TYPES[report.type || 'facility']}
             </div>
             <div style={{ fontWeight: 600, color: 'var(--primary-700)', marginTop: '2px' }}>{report.category}</div>
           </div>
+          {location && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.78rem', fontWeight: 600 }}>
+                <MapPin size={15} aria-hidden="true" /> Lokasi
+              </div>
+              <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>{location}</div>
+            </div>
+          )}
         </div>
 
         {/* Reporter info if present */}
@@ -97,7 +96,7 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
         {/* Description */}
         <div>
           <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-            Deskripsi Kerusakan
+            Deskripsi Laporan
           </h4>
           <div
             style={{
@@ -109,6 +108,7 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
               color: 'var(--text-main)',
               lineHeight: 1.6,
               whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
             }}
           >
             {report.description}
@@ -119,7 +119,7 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
         {report.photo_url && (
           <div>
             <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ImageIcon size={16} /> Bukti Foto Fasilitas
+              <ImageIcon size={16} /> Foto Laporan
             </h4>
             <div
               style={{
@@ -135,7 +135,7 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
             >
               <img
                 src={report.photo_url}
-                alt="Foto Kerusakan"
+                alt="Foto yang dilampirkan pada laporan"
                 style={{ width: '100%', height: '100%', objectFit: 'contain', maxHeight: '320px' }}
               />
             </div>
@@ -143,8 +143,10 @@ export function ReportDetailModal({ isOpen, onClose, report }) {
         )}
 
         {/* Timestamps */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: 'var(--text-subtle)' }}>
-          <Calendar size={14} /> Dilaporkan pada: {formatDate(report.created_at)}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          <Calendar size={14} aria-hidden="true" />
+          <span>Dikirim {formatDate(report.created_at)}</span>
+          {report.updated_at && <span>· Terakhir diperbarui {formatDate(report.updated_at)}</span>}
         </div>
       </div>
     </Modal>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Report;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -52,17 +53,29 @@ class AdminReportController extends Controller
     public function updateStatus(Request $request, int $id): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'status' => ['required', 'string', Rule::in(self::STATUSES)],
+            'status' => [Rule::requiredIf(! $request->has('admin_note')), 'filled', 'string', Rule::in(self::STATUSES)],
+            'admin_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        ], [
+            'admin_note.string' => 'Keterangan admin harus berupa teks.',
+            'admin_note.max' => 'Keterangan admin maksimal 2.000 karakter.',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
-                'message' => 'Status laporan tidak valid.',
+                'message' => 'Perubahan laporan tidak valid.',
                 'errors' => $validator->errors(),
             ], 422);
         }
 
-        $report = Report::with('user:id,name,email')->find($id);
+        $report = DB::transaction(function () use ($validator, $id) {
+            $report = Report::query()->lockForUpdate()->find($id);
+            if ($report) {
+                $report->update($validator->validated());
+                $report->load('user:id,name,email');
+            }
+
+            return $report;
+        });
 
         if (! $report) {
             return response()->json([
@@ -70,11 +83,8 @@ class AdminReportController extends Controller
             ], 404);
         }
 
-        $report->update(['status' => $validator->validated()['status']]);
-        $report->load('user:id,name,email');
-
         return response()->json([
-            'message' => 'Status laporan berhasil diperbarui.',
+            'message' => 'Perubahan laporan berhasil disimpan.',
             'data' => $this->formatReport($report, $request),
         ]);
     }
@@ -84,6 +94,7 @@ class AdminReportController extends Controller
         return [
             'id' => $report->id,
             'user_id' => $report->user_id,
+            'type' => $report->type,
             'category' => $report->category,
             'gedung' => $report->gedung,
             'lantai' => $report->lantai,
@@ -93,6 +104,8 @@ class AdminReportController extends Controller
                 ? $request->getSchemeAndHttpHost() . '/storage/' . $report->photo_url
                 : null,
             'status' => $report->status,
+            'admin_note' => $report->admin_note,
+            'urgency' => $report->urgency,
             'user' => $report->user ? [
                 'id' => $report->user->id,
                 'name' => $report->user->name,

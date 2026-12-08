@@ -1,0 +1,52 @@
+.login-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at top right, #312e81, #0f172a 60%);
+}
+
+.login-layout {
+  display: grid;
+  width: min(100%, 460px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+}
+
+.login-form-panel {
+  min-width: 0;
+  padding: 36px clamp(18px, 4vw, 32px);
+  background: #f8f8fc;
+}
+
+.login-campus-photo {
+  position: relative;
+  overflow: hidden;
+  min-height: 240px;
+  aspect-ratio: 4 / 3;
+  background: #73b7eb;
+}
+
+.login-campus-photo img {
+  position: absolute;
+  inset: 0 auto 0 0;
+  /* The building occupies the first 358 pixels of the source photo. */
+  width: calc(100% * 660 / 358);
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+@media (min-width: 640px) {
+  .login-layout {
+    width: min(100%, 960px);
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  }
+
+  .login-campus-photo {
+    aspect-ratio: auto;
+  }
+}

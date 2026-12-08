@@ -103,7 +103,7 @@ export function Register() {
             Daftar Akun Mahasiswa
           </h1>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Daftarkan diri Anda untuk mulai melaporkan kendala fasilitas
+            Daftarkan diri Anda untuk mulai melaporkan kendala kampus
           </p>
         </div>
 

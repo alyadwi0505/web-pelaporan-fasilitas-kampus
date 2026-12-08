@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
+import { analytics } from '../services/analytics';
+import { COMPLAINT_CATEGORIES, DEFAULT_URGENCY, REPORT_TYPES } from '../services/reportLabels';
+import { UrgencyField } from '../components/reports/ReportUrgency';
 import { useToast } from '../context/ToastContext';
 import {
   UploadCloud,
@@ -13,10 +16,10 @@ import {
   ArrowLeft,
   Send,
   Loader2,
-  AlertCircle,
+  Sparkles,
 } from 'lucide-react';
 
-const CATEGORIES = [
+const FACILITY_CATEGORIES = [
   'AC & Ventilasi',
   'Fasilitas Kelas (Proyektor/Papan Tulis)',
   'Kelistrikan & Stop Kontak',
@@ -40,8 +43,28 @@ const BUILDINGS = [
 
 const FLOORS = ['Lantai 1', 'Lantai 2', 'Lantai 3', 'Lantai 4', 'Lantai 5', 'Lantai Rooftop / Luar'];
 
+const QUICK_REPORT_TEMPLATES = [
+  {
+    label: 'AC Tidak Dingin',
+    category: 'AC & Ventilasi',
+    description: 'Unit AC ruangan menyala tetapi hanya mengeluarkan angin tidak dingin sehingga ruangan panas saat perkuliahan.',
+  },
+  {
+    label: 'Proyektor Mati / Buram',
+    category: 'Fasilitas Kelas (Proyektor/Papan Tulis)',
+    description: 'Proyektor kelas tidak menampilkan gambar / kabel konektor HDMI longgar sehingga materi kuliah tidak tampil.',
+  },
+  {
+    label: 'Wi-Fi Kampus Terputus',
+    category: 'Komputer & Jaringan Internet',
+    description: 'Access point Wi-Fi di area ruangan ini tidak dapat terhubung ke internet (No Internet Access) sejak pagi.',
+  },
+];
+
 export function CreateReport() {
   const [formData, setFormData] = useState({
+    type: 'facility',
+    urgency: DEFAULT_URGENCY,
     category: '',
     gedung: '',
     lantai: '',
@@ -57,25 +80,58 @@ export function CreateReport() {
 
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const showQuickTemplates = analytics.isFeatureEnabled('quick-report-templates', true);
+  const isFacility = formData.type === 'facility';
+  const categories = isFacility ? FACILITY_CATEGORIES : COMPLAINT_CATEGORIES;
+
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  useEffect(() => {
+    analytics.capture('report_form_started', {
+      channel: 'web',
+      quick_templates_enabled: showQuickTemplates,
+    });
+  }, [showQuickTemplates]);
+
+  const applyQuickTemplate = (tpl) => {
+    setFormData((prev) => ({
+      ...prev,
+      category: tpl.category,
+      description: tpl.description,
+    }));
+    setErrors((prev) => ({ ...prev, category: '', description: '' }));
+    analytics.capture('quick_template_selected', {
+      template_label: tpl.label,
+      category: tpl.category,
+    });
+  };
 
   const handleFile = (file) => {
-    if (!file) return;
+    if (!file || loading) return;
 
     // Check file type
     if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
       setErrors((prev) => ({ ...prev, photo: 'File harus berformat JPG, JPEG, atau PNG.' }));
+      analytics.capture('report_photo_rejected', { reason: 'invalid_mime_type' });
       return;
     }
 
     // Check size (2MB max)
     if (file.size > 2 * 1024 * 1024) {
       setErrors((prev) => ({ ...prev, photo: 'Ukuran foto maksimal 2MB.' }));
+      analytics.capture('report_photo_rejected', { reason: 'exceeds_2mb' });
       return;
     }
 
     setFormData((prev) => ({ ...prev, photo: file }));
     setPreview(URL.createObjectURL(file));
     setErrors((prev) => ({ ...prev, photo: '' }));
+    analytics.capture('report_photo_selected', {
+      file_type: file.type,
+      size_bucket: file.size < 500 * 1024 ? 'under_500kb' : '500kb_to_2mb',
+    });
   };
 
   const handleDrag = (e) => {
@@ -99,23 +155,23 @@ export function CreateReport() {
 
   const removePhoto = () => {
     setFormData((prev) => ({ ...prev, photo: null }));
-    if (preview) URL.revokeObjectURL(preview);
     setPreview(null);
   };
 
   const validate = () => {
     const errs = {};
-    if (!formData.category) errs.category = 'Kategori fasilitas wajib dipilih.';
-    if (!formData.gedung) errs.gedung = 'Gedung lokasi wajib dipilih.';
-    if (!formData.lantai) errs.lantai = 'Lantai lokasi wajib dipilih.';
-    if (!formData.ruangan.trim()) errs.ruangan = 'Nama/nomor ruangan wajib diisi.';
+    if (!formData.category) errs.category = 'Pilih kategori laporan.';
+    if (isFacility) {
+      if (!formData.gedung) errs.gedung = 'Pilih gedung tempat kerusakan.';
+      if (!formData.lantai) errs.lantai = 'Pilih lantai tempat kerusakan.';
+      if (!formData.ruangan.trim()) errs.ruangan = 'Isi nama atau nomor ruangan.';
+      if (!formData.photo) errs.photo = 'Lampirkan foto kerusakan.';
+    }
     if (!formData.description.trim()) {
-      errs.description = 'Deskripsi kerusakan fasilitas wajib diisi.';
+      errs.description = 'Jelaskan apa yang terjadi.';
     } else if (formData.description.trim().length < 10) {
       errs.description = 'Deskripsi minimal 10 karakter.';
     }
-    if (!formData.photo) errs.photo = 'Foto bukti kerusakan wajib dilampirkan.';
-
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -123,24 +179,43 @@ export function CreateReport() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) {
-      showToast('Harap lengkapi semua field yang berbintang merah.', 'warning');
+      showToast('Periksa kembali isian yang ditandai.', 'warning');
       return;
     }
 
     setLoading(true);
     try {
       const data = new FormData();
+      data.append('type', formData.type);
       data.append('category', formData.category);
-      data.append('gedung', formData.gedung);
-      data.append('lantai', formData.lantai);
-      data.append('ruangan', formData.ruangan.trim());
       data.append('description', formData.description.trim());
-      data.append('photo', formData.photo);
+      if (isFacility) {
+        data.append('gedung', formData.gedung);
+        data.append('lantai', formData.lantai);
+        data.append('ruangan', formData.ruangan.trim());
+        data.append('photo', formData.photo);
+      } else {
+        data.append('urgency', formData.urgency);
+      }
 
       const res = await api.createReport(data);
-      showToast(res.message || 'Laporan berhasil dibuat dan dikirim ke tim sarana.', 'success');
+      analytics.capture('report_created', {
+        category: formData.category,
+        type: formData.type,
+        gedung: isFacility ? formData.gedung : undefined,
+        lantai: isFacility ? formData.lantai : undefined,
+        has_photo: isFacility && Boolean(formData.photo),
+        channel: 'web',
+      });
+      showToast(res.message || 'Laporan berhasil dikirim ke admin kampus.', 'success');
       navigate('/dashboard');
     } catch (err) {
+      if (err.data?.errors) {
+        setErrors(Object.fromEntries(Object.entries(err.data.errors).map(([field, messages]) => [field, messages[0]])));
+      }
+      analytics.capture('report_create_failed', {
+        category: formData.category || 'unset',
+      });
       showToast(err.message || 'Gagal mengirim laporan. Periksa kembali isian form.', 'error');
     } finally {
       setLoading(false);
@@ -159,23 +234,84 @@ export function CreateReport() {
             <ArrowLeft size={16} /> Kembali ke Dashboard
           </button>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-            Buat Laporan Kerusakan Fasilitas
+            Buat Laporan Kampus
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Isi formulir berikut dengan teliti agar teknisi kampus dapat segera menindaklanjuti.
+            Laporkan kendala fasilitas, perkuliahan, atau layanan kampus kepada admin.
           </p>
         </div>
       </div>
 
       <div className="card">
         <form onSubmit={handleSubmit} className="card-body">
+          <div className="form-group">
+            <label className="form-label" htmlFor="report-type">Jenis laporan</label>
+            <select
+              id="report-type"
+              className="form-control"
+              value={formData.type}
+              onChange={(e) => {
+                setFormData({ ...formData, type: e.target.value, category: '' });
+                setErrors({});
+              }}
+              disabled={loading}
+            >
+              {Object.entries(REPORT_TYPES).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+          {/* PostHog Feature Flag: Quick Report Templates */}
+          {isFacility && showQuickTemplates && (
+            <div
+              style={{
+                background: 'var(--primary-50)',
+                border: '1px solid var(--primary-100)',
+                borderRadius: 'var(--radius-md)',
+                padding: '12px 16px',
+                marginBottom: '20px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  color: 'var(--primary-700)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  marginBottom: '8px',
+                }}
+              >
+                <Sparkles size={14} aria-hidden="true" /> Template Cepat
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {QUICK_REPORT_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => applyQuickTemplate(tpl)}
+                    disabled={loading}
+                    style={{ fontSize: '0.78rem', background: '#ffffff' }}
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Category */}
           <div className="form-group">
-            <label className="form-label">
+            <label className="form-label" htmlFor="report-category">
               <Tag size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
-              Kategori Fasilitas <span className="required">*</span>
+              Kategori laporan <span className="required">*</span>
             </label>
             <select
+              id="report-category"
+              aria-invalid={Boolean(errors.category)}
+              aria-describedby={errors.category ? 'report-category-error' : undefined}
               className={`form-control ${errors.category ? 'error' : ''}`}
               value={formData.category}
               onChange={(e) => {
@@ -184,18 +320,26 @@ export function CreateReport() {
               }}
               disabled={loading}
             >
-              <option value="">-- Pilih Kategori Kerusakan --</option>
-              {CATEGORIES.map((cat) => (
+              <option value="">Pilih kategori</option>
+              {categories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
               ))}
             </select>
-            {errors.category && <div className="form-error-msg">{errors.category}</div>}
+            {errors.category && <div id="report-category-error" className="form-error-msg">{errors.category}</div>}
           </div>
 
+          {!isFacility && (
+            <UrgencyField value={formData.urgency} disabled={loading} error={errors.urgency}
+              onChange={(urgency) => {
+                setFormData((prev) => ({ ...prev, urgency }));
+                setErrors((prev) => ({ ...prev, urgency: '' }));
+              }} />
+          )}
+
           {/* Location 3-columns */}
-          <div
+          {isFacility && <div
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
@@ -203,11 +347,12 @@ export function CreateReport() {
             }}
           >
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="report-building">
                 <Building2 size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
                 Gedung <span className="required">*</span>
               </label>
               <select
+                id="report-building"
                 className={`form-control ${errors.gedung ? 'error' : ''}`}
                 value={formData.gedung}
                 onChange={(e) => {
@@ -227,11 +372,12 @@ export function CreateReport() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="report-floor">
                 <Layers size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
                 Lantai <span className="required">*</span>
               </label>
               <select
+                id="report-floor"
                 className={`form-control ${errors.lantai ? 'error' : ''}`}
                 value={formData.lantai}
                 onChange={(e) => {
@@ -251,12 +397,14 @@ export function CreateReport() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="report-room">
                 <MapPin size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
                 Ruangan / Lokasi Spesifik <span className="required">*</span>
               </label>
               <input
+                id="report-room"
                 type="text"
+                maxLength={255}
                 className={`form-control ${errors.ruangan ? 'error' : ''}`}
                 placeholder="Contoh: Lab Komputer 301"
                 value={formData.ruangan}
@@ -268,18 +416,29 @@ export function CreateReport() {
               />
               {errors.ruangan && <div className="form-error-msg">{errors.ruangan}</div>}
             </div>
-          </div>
+          </div>}
 
           {/* Description */}
           <div className="form-group">
-            <label className="form-label">
+            <label className="form-label" htmlFor="report-description">
               <FileText size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
-              Deskripsi Kerusakan <span className="required">*</span>
+              {isFacility ? 'Deskripsi kerusakan' : 'Ceritakan keluhan Anda'} <span className="required">*</span>
             </label>
+            {!isFacility && (
+              <p id="complaint-description-help" className="report-form-help">
+                Jelaskan apa yang terjadi dan kapan. Untuk kendala perkuliahan, cantumkan mata kuliah, kelas, dan jadwalnya.
+              </p>
+            )}
             <textarea
+              id="report-description"
+              aria-invalid={Boolean(errors.description)}
+              aria-describedby={[
+                !isFacility && 'complaint-description-help',
+                errors.description && 'report-description-error',
+              ].filter(Boolean).join(' ') || undefined}
               className={`form-control ${errors.description ? 'error' : ''}`}
               rows={4}
-              placeholder="Jelaskan secara rinci kondisi kerusakan, gejala yang terlihat, dan letak persisnya..."
+              placeholder={isFacility ? 'Contoh: Proyektor menyala, tetapi gambar tidak tampil.' : 'Contoh: Dosen belum hadir pada jadwal kuliah Basis Data kelas A pukul 09.00.'}
               value={formData.description}
               onChange={(e) => {
                 setFormData({ ...formData, description: e.target.value });
@@ -290,15 +449,15 @@ export function CreateReport() {
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               {errors.description ? (
-                <div className="form-error-msg">{errors.description}</div>
+                <div id="report-description-error" className="form-error-msg">{errors.description}</div>
               ) : <span />}
               <div className="char-counter">{formData.description.length} / 1000 karakter</div>
             </div>
           </div>
 
           {/* Photo Upload with Drag & Drop & Preview */}
-          <div className="form-group">
-            <label className="form-label">
+          {isFacility && <div className="form-group">
+            <label className="form-label" htmlFor={preview ? undefined : 'photo-upload-input'}>
               Unggah Foto Bukti Kerusakan <span className="required">*</span> (Maks. 2MB, JPG/PNG)
             </label>
 
@@ -314,16 +473,14 @@ export function CreateReport() {
                   borderRadius: 'var(--radius-lg)',
                   padding: '36px 20px',
                   textAlign: 'center',
-                  cursor: 'pointer',
                   transition: 'all var(--transition-fast)',
                 }}
-                onClick={() => document.getElementById('photo-upload-input').click()}
               >
                 <input
                   id="photo-upload-input"
                   type="file"
+                  className="form-control"
                   accept="image/jpeg,image/png,image/jpg"
-                  style={{ display: 'none' }}
                   onChange={(e) => handleFile(e.target.files[0])}
                   disabled={loading}
                 />
@@ -343,7 +500,7 @@ export function CreateReport() {
                   <UploadCloud size={26} />
                 </div>
                 <p style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.95rem' }}>
-                  Tarik dan lepaskan file foto di sini, atau <span style={{ color: 'var(--primary-600)' }}>klik untuk memilih</span>
+                  Anda juga bisa menarik dan melepas foto di sini.
                 </p>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                   Format yang didukung: JPG, JPEG, PNG (Maksimal 2MB)
@@ -369,6 +526,7 @@ export function CreateReport() {
                   type="button"
                   onClick={removePhoto}
                   aria-label="Hapus foto"
+                  disabled={loading}
                   style={{
                     position: 'absolute',
                     top: '10px',
@@ -389,7 +547,7 @@ export function CreateReport() {
               </div>
             )}
             {errors.photo && <div className="form-error-msg">{errors.photo}</div>}
-          </div>
+          </div>}
 
           {/* Submit Actions */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '32px' }}>
