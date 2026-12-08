@@ -7,8 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 
 class Report extends Model
 {
+    public const TYPE_FACILITY = 'facility';
+
+    public const TYPE_COMPLAINT = 'complaint';
+
+    public const DEFAULT_URGENCY = 'Sedang';
+
+    public const URGENCIES = ['Rendah', self::DEFAULT_URGENCY, 'Tinggi'];
+
     protected $fillable = [
         'user_id',
+        'type',
         'category',
         'gedung',
         'lantai',
@@ -16,6 +25,8 @@ class Report extends Model
         'description',
         'photo_url',
         'status',
+        'admin_note',
+        'urgency',
     ];
 
     public function user(): BelongsTo
@@ -23,4 +34,3 @@ class Report extends Model
         return $this->belongsTo(User::class);
     }
 }
-    

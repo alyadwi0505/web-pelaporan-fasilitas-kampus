@@ -1,27 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
+import { analytics } from '../services/analytics';
+import { REPORT_STATUSES, REPORT_TYPES, reportLocation } from '../services/reportLabels';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { StatCard } from '../components/common/StatCard';
 import { Badge } from '../components/common/Badge';
+import { UrgencyBadge } from '../components/reports/ReportUrgency';
 import { ReportDetailModal } from '../components/reports/ReportDetailModal';
 import { StatusChangeModal } from '../components/reports/StatusChangeModal';
 import {
-  ShieldCheck,
   FileText,
   Clock,
   Wrench,
   CheckCircle2,
   Search,
-  Filter,
   Eye,
   Edit,
-  Building2,
-  Calendar,
   RefreshCw,
-  User,
 } from 'lucide-react';
-
-const STATUSES = ['Diajukan', 'Diverifikasi', 'Diproses', 'Selesai'];
 
 const BUILDINGS = [
   'Gedung A (Teknik)',
@@ -39,37 +36,32 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [buildingFilter, setBuildingFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [detailModalReport, setDetailModalReport] = useState(null);
   const [statusModalReport, setStatusModalReport] = useState(null);
 
   const { showToast } = useToast();
+  const { token } = useAuth();
 
-  const fetchReports = async () => {
-    setLoading(true);
+  const fetchReports = useCallback(async () => {
     try {
-      const filters = {};
-      if (statusFilter) filters.status = statusFilter;
-      if (buildingFilter) filters.gedung = buildingFilter;
-
-      const res = await api.getAllReports(filters);
+      const res = await api.getAllReports();
       setReports(res.data || []);
     } catch (err) {
       showToast(err.message || 'Gagal memuat data laporan admin.', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     fetchReports();
-  }, [statusFilter, buildingFilter]);
+  }, [fetchReports]);
 
   const handleStatusUpdated = (updatedReport) => {
-    setReports((prev) =>
-      prev.map((r) => (r.id === updatedReport.id ? { ...r, ...updatedReport } : r))
-    );
+    setReports((prev) => prev.map((r) => (r.id === updatedReport.id ? { ...r, ...updatedReport } : r)));
   };
 
   // Stats computation
@@ -80,10 +72,15 @@ export function AdminDashboard() {
   const selesaiCount = reports.filter((r) => r.status === 'Selesai').length;
 
   // Search filter
+  const searchLower = searchQuery.trim().toLowerCase();
   const filteredReports = reports.filter((r) => {
-    const searchLower = searchQuery.toLowerCase();
+    const type = r.type || 'facility';
+    if (typeFilter && typeFilter !== type) return false;
+    if (statusFilter && statusFilter !== r.status) return false;
+    if (buildingFilter && buildingFilter !== r.gedung) return false;
+
     const matchCategory = r.category?.toLowerCase().includes(searchLower);
-    const matchLocation = `${r.gedung} ${r.ruangan}`.toLowerCase().includes(searchLower);
+    const matchLocation = reportLocation(r).toLowerCase().includes(searchLower);
     const matchReporter = r.user?.name?.toLowerCase().includes(searchLower) || r.user?.email?.toLowerCase().includes(searchLower);
     const matchDesc = r.description?.toLowerCase().includes(searchLower);
     return matchCategory || matchLocation || matchReporter || matchDesc;
@@ -136,21 +133,29 @@ export function AdminDashboard() {
             Panel Administrator
           </span>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-            Pengelolaan Laporan Fasilitas Kampus
+            Pengelolaan Laporan Kampus
           </h1>
           <p style={{ color: '#94a3b8', fontSize: '0.92rem', marginTop: '6px' }}>
-            Tinjau seluruh aduan kerusakan dari mahasiswa, perbarui progres, dan delegasikan penanganan sarana.
+            Tinjau laporan mahasiswa dan perbarui status tindak lanjutnya.
           </p>
         </div>
 
         <button
-          onClick={fetchReports}
+          onClick={() => {
+            setLoading(true);
+            fetchReports();
+          }}
+          disabled={loading}
           className="btn btn-secondary"
           style={{ background: 'rgba(255, 255, 255, 0.1)', color: 'white', borderColor: 'rgba(255, 255, 255, 0.2)' }}
         >
           <RefreshCw size={16} /> Segarkan Data
         </button>
       </div>
+
+      {token?.startsWith('mock-token-') && (
+        <p className="report-demo-notice">Mode demo. Perubahan status hanya tersimpan di browser ini.</p>
+      )}
 
       {/* Stats Grid */}
       <div className="stat-grid">
@@ -169,14 +174,21 @@ export function AdminDashboard() {
           iconBg="#fffbeb"
         />
         <StatCard
-          label="Dalam Penanganan"
-          value={diprosesCount + diverifikasiCount}
+          label="Diverifikasi"
+          value={diverifikasiCount}
+          icon={Eye}
+          accentColor="#2563eb"
+          iconBg="#eff6ff"
+        />
+        <StatCard
+          label="Sedang Diproses"
+          value={diprosesCount}
           icon={Wrench}
           accentColor="#8b5cf6"
           iconBg="#f5f3ff"
         />
         <StatCard
-          label="Selesai Diperbaiki"
+          label="Selesai"
           value={selesaiCount}
           icon={CheckCircle2}
           accentColor="#10b981"
@@ -203,23 +215,40 @@ export function AdminDashboard() {
                 type="text"
                 className="form-control"
                 style={{ paddingLeft: '40px' }}
-                placeholder="Cari pelapor, fasilitas, atau ruangan..."
+                aria-label="Cari laporan mahasiswa"
+                placeholder="Cari pelapor, kategori, atau isi laporan"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
 
+            <select
+              className="form-control"
+              aria-label="Filter jenis laporan"
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                if (e.target.value === 'complaint') setBuildingFilter('');
+              }}
+            >
+              <option value="">Semua jenis</option>
+              {Object.entries(REPORT_TYPES).map(([type, label]) => (
+                <option key={type} value={type}>{label}</option>
+              ))}
+            </select>
+
             {/* Filter Status */}
             <div>
               <select
                 className="form-control"
+                aria-label="Filter status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="">-- Semua Status --</option>
-                {STATUSES.map((st) => (
+                <option value="">Semua status</option>
+                {Object.entries(REPORT_STATUSES).map(([st, { label }]) => (
                   <option key={st} value={st}>
-                    Status: {st}
+                    {label}
                   </option>
                 ))}
               </select>
@@ -229,10 +258,12 @@ export function AdminDashboard() {
             <div>
               <select
                 className="form-control"
+                aria-label="Filter gedung"
                 value={buildingFilter}
                 onChange={(e) => setBuildingFilter(e.target.value)}
+                disabled={typeFilter === 'complaint'}
               >
-                <option value="">-- Semua Gedung --</option>
+                <option value="">Semua gedung</option>
                 {BUILDINGS.map((b) => (
                   <option key={b} value={b}>
                     {b}
@@ -248,12 +279,13 @@ export function AdminDashboard() {
       <div className="card">
         <div className="card-header">
           <h2 className="card-title">Daftar Seluruh Laporan Mahasiswa ({filteredReports.length})</h2>
-          {(statusFilter || buildingFilter || searchQuery) && (
+          {(statusFilter || buildingFilter || typeFilter || searchQuery) && (
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => {
                 setStatusFilter('');
                 setBuildingFilter('');
+                setTypeFilter('');
                 setSearchQuery('');
               }}
             >
@@ -268,7 +300,7 @@ export function AdminDashboard() {
               <tr>
                 <th>ID</th>
                 <th>Pelapor</th>
-                <th>Fasilitas</th>
+                <th>Kategori</th>
                 <th>Lokasi</th>
                 <th>Status</th>
                 <th>Waktu Masuk</th>
@@ -320,6 +352,7 @@ export function AdminDashboard() {
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }}>{report.category}</div>
+                      <div className="report-form-help">{REPORT_TYPES[report.type || 'facility']}</div>
                       <div
                         style={{
                           fontSize: '0.78rem',
@@ -334,13 +367,11 @@ export function AdminDashboard() {
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{report.gedung}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {report.lantai} • {report.ruangan}
-                      </div>
+                      {reportLocation(report) || '—'}
                     </td>
                     <td>
                       <Badge status={report.status} />
+                      {report.type === 'complaint' && <div className="report-urgency"><UrgencyBadge urgency={report.urgency} /></div>}
                     </td>
                     <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                       {formatDate(report.created_at)}
@@ -349,8 +380,15 @@ export function AdminDashboard() {
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                         <button
                           className="btn btn-secondary btn-sm"
-                          onClick={() => setDetailModalReport(report)}
-                          title="Lihat Detail & Bukti Foto"
+                          onClick={() => {
+                            analytics.capture('report_detail_viewed', {
+                              scope: 'admin',
+                              status: report.status,
+                              category: report.category,
+                            });
+                            setDetailModalReport(report);
+                          }}
+                          title="Lihat detail laporan"
                         >
                           <Eye size={14} /> Detail
                         </button>
@@ -380,6 +418,7 @@ export function AdminDashboard() {
 
       {/* Change Status Modal */}
       <StatusChangeModal
+        key={statusModalReport?.id}
         isOpen={!!statusModalReport}
         onClose={() => setStatusModalReport(null)}
         report={statusModalReport}

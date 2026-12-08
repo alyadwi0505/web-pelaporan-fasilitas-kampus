@@ -88,7 +88,7 @@ export function App() {
               <Route
                 path="/reports/create"
                 element={
-                  <DashboardLayout title="Pengajuan Laporan Fasilitas">
+                  <DashboardLayout title="Pengajuan Laporan Kampus">
                     <CreateReport />
                   </DashboardLayout>
                 }

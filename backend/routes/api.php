@@ -24,6 +24,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/reports', [ReportController::class, 'store']);
     Route::get('/reports/my-reports', [ReportController::class, 'myReports']);
+    Route::patch('/reports/{id}', [ReportController::class, 'update'])->whereNumber('id');
+    Route::delete('/reports/{id}', [ReportController::class, 'destroy'])->whereNumber('id');
 
     // Endpoint contoh khusus Admin.
     Route::get('/admin/check', function () {

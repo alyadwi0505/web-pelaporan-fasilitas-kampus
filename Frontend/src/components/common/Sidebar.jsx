@@ -41,7 +41,7 @@ export function Sidebar({ isOpen, onClose }) {
           </div>
           <div className="sidebar-brand">
             <h1>SILAFAS</h1>
-            <span>Layanan Fasilitas Kampus</span>
+            <span>Portal Pengaduan Kampus</span>
           </div>
           {isOpen && (
             <button

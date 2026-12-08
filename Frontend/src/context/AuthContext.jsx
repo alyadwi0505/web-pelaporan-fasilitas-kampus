@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { analytics } from '../services/analytics';
 
 const AuthContext = createContext(null);
 
@@ -17,8 +18,10 @@ export function AuthProvider({ children }) {
     const savedUser = localStorage.getItem('silafas_user');
     if (savedToken && savedUser) {
       try {
-        setUser(JSON.parse(savedUser));
+        const parsed = JSON.parse(savedUser);
+        setUser(parsed);
         setToken(savedToken);
+        analytics.identifyRole(parsed?.role);
       } catch {
         localStorage.removeItem('silafas_token');
         localStorage.removeItem('silafas_user');
@@ -27,8 +30,8 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = async (email, password) => {
-    const res = await api.login({ email, password });
+  const login = async (email, password, allowDemo = false) => {
+    const res = await api.login({ email, password }, allowDemo);
     const authToken = res.token;
     const userData = res.user;
 
@@ -38,10 +41,19 @@ export function AuthProvider({ children }) {
     setToken(authToken);
     setUser(userData);
 
+    analytics.identifyRole(userData?.role);
+    analytics.capture('login_succeeded', {
+      role: userData?.role || 'unknown',
+    });
+
     return userData;
   };
 
   const logout = () => {
+    analytics.capture('logout_clicked', {
+      role: user?.role || 'unknown',
+    });
+    analytics.reset();
     localStorage.removeItem('silafas_token');
     localStorage.removeItem('silafas_user');
     setToken(null);

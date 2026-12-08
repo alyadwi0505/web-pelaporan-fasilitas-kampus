@@ -1,35 +1,52 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Modal } from '../common/Modal';
 import { Badge } from '../common/Badge';
 import { api } from '../../services/api';
+import { analytics } from '../../services/analytics';
+import { REPORT_STATUSES, REPORT_TYPES, reportLocation } from '../../services/reportLabels';
 import { useToast } from '../../context/ToastContext';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
-const STATUS_OPTIONS = [
-  { value: 'Diajukan', desc: 'Laporan baru masuk dan menunggu peninjauan.' },
-  { value: 'Diverifikasi', desc: 'Laporan telah diverifikasi oleh petugas sarana.' },
-  { value: 'Diproses', desc: 'Perbaikan / teknisi sedang melakukan pengerjaan.' },
-  { value: 'Selesai', desc: 'Kerusakan telah selesai ditangani dan fasilitas normal.' },
-];
+const NOTE_MAX_LENGTH = 2000;
 
 export function StatusChangeModal({ isOpen, onClose, report, onStatusUpdated }) {
   const [selectedStatus, setSelectedStatus] = useState(report?.status || 'Diajukan');
+  const [note, setNote] = useState(report?.admin_note || '');
+  const [noteError, setNoteError] = useState('');
   const [loading, setLoading] = useState(false);
+  const formId = useId();
   const { showToast } = useToast();
 
   if (!report) return null;
+  const location = reportLocation(report);
+  const noteChanged = note.trim() !== (report.admin_note || '');
+  const statusChanged = selectedStatus !== report.status;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading || (!noteChanged && !statusChanged)) return;
     setLoading(true);
+    setNoteError('');
 
     try {
-      const res = await api.updateReportStatus(report.id, selectedStatus);
-      showToast(res.message || 'Status laporan berhasil diperbarui.', 'success');
-      onStatusUpdated(res.data || { ...report, status: selectedStatus });
+      const res = await api.updateReportStatus(report.id, {
+        ...(statusChanged ? { status: selectedStatus } : {}),
+        ...(noteChanged ? { admin_note: note.trim() || null } : {}),
+      });
+      if (statusChanged) {
+        analytics.capture('report_status_updated', {
+          from_status: report.status,
+          to_status: selectedStatus,
+          category: report.category,
+          actor_role: 'admin',
+        });
+      }
+      showToast(res.message || 'Perubahan laporan berhasil disimpan.', 'success');
+      onStatusUpdated(res.data);
       onClose();
     } catch (err) {
-      showToast(err.message || 'Gagal memperbarui status laporan.', 'error');
+      setNoteError(err.data?.errors?.admin_note?.[0] || '');
+      showToast(err.message || 'Gagal menyimpan perubahan laporan.', 'error');
     } finally {
       setLoading(false);
     }
@@ -48,36 +65,35 @@ export function StatusChangeModal({ isOpen, onClose, report, onStatusUpdated }) 
           </button>
           <button
             className="btn btn-primary"
-            onClick={handleSubmit}
-            disabled={loading || selectedStatus === report.status}
+            type="submit"
+            form={formId}
+            disabled={loading || (!noteChanged && !statusChanged)}
           >
             {loading ? (
               <>
                 <Loader2 size={16} className="animate-spin" /> Menyimpan...
               </>
             ) : (
-              'Simpan Status'
+              'Simpan Perubahan'
             )}
           </button>
         </>
       }
     >
-      <form onSubmit={handleSubmit}>
+      <form id={formId} onSubmit={handleSubmit}>
         <div style={{ marginBottom: '16px' }}>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-            Fasilitas: <strong style={{ color: 'var(--text-main)' }}>{report.category}</strong> di{' '}
-            <strong style={{ color: 'var(--text-main)' }}>
-              {report.gedung} - {report.ruangan}
-            </strong>
+            {REPORT_TYPES[report.type || 'facility']} · <strong style={{ color: 'var(--text-main)' }}>{report.category}</strong>
+            {location && <span> · {location}</span>}
           </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {STATUS_OPTIONS.map((opt) => {
-            const isSelected = selectedStatus === opt.value;
+          {Object.entries(REPORT_STATUSES).map(([status, { description }]) => {
+            const isSelected = selectedStatus === status;
             return (
               <label
-                key={opt.value}
+                key={status}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
@@ -93,20 +109,44 @@ export function StatusChangeModal({ isOpen, onClose, report, onStatusUpdated }) 
                 <input
                   type="radio"
                   name="status"
-                  value={opt.value}
+                  value={status}
                   checked={isSelected}
+                  disabled={loading}
                   onChange={(e) => setSelectedStatus(e.target.value)}
                   style={{ marginTop: '3px' }}
                 />
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
-                    <Badge status={opt.value} size="sm" />
+                    <Badge status={status} size="sm" />
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{opt.desc}</p>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{description}</p>
                 </div>
               </label>
             );
           })}
+        </div>
+
+        <div className="form-group" style={{ marginTop: '20px', marginBottom: 0 }}>
+          <label className="form-label" htmlFor={`${formId}-note`}>Keterangan admin (opsional)</label>
+          <p id={`${formId}-note-help`} className="report-form-help">
+            Mahasiswa pelapor dapat membaca keterangan ini di detail laporannya.
+          </p>
+          <textarea
+            id={`${formId}-note`}
+            className={`form-control ${noteError ? 'error' : ''}`}
+            rows={4}
+            maxLength={NOTE_MAX_LENGTH}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setNoteError('');
+            }}
+            placeholder="Contoh: Dosen berhalangan hadir karena agenda kampus. Kelas dilanjutkan lewat Zoom pukul 10.00."
+            aria-describedby={`${formId}-note-help${noteError ? ` ${formId}-note-error` : ''}`}
+            aria-invalid={Boolean(noteError)}
+            disabled={loading}
+          />
+          {noteError && <p id={`${formId}-note-error`} className="form-error-msg">{noteError}</p>}
         </div>
       </form>
     </Modal>

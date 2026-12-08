@@ -1,6 +1,8 @@
-// API client service with automatic token attachment and offline fallback mock
+import { canManageComplaint, DEFAULT_URGENCY } from './reportLabels';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+// API client with a local simulation for demo sessions.
+
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '').replace(/\/api$/, '');
 
 // Initial dummy reports for realistic preview & fallback
 const INITIAL_MOCK_REPORTS = [
@@ -96,8 +98,12 @@ function saveStoredMockReports(reports) {
 }
 
 // Request helper with token header
-async function request(endpoint, options = {}) {
+async function request(endpoint, options = {}, allowDemo = false) {
   const token = localStorage.getItem('silafas_token');
+  if (token?.startsWith('mock-token-') && /^\/api\/(reports|admin\/reports)(\/|\?|$)/.test(endpoint)) {
+    return handleMockFallback(endpoint, options);
+  }
+
   const headers = {
     Accept: 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -117,37 +123,24 @@ async function request(endpoint, options = {}) {
       headers,
     });
 
-    // If proxy returns 502/503/504 or 404 (meaning Laravel server on port 8000 is not running)
-    if ([502, 503, 504].includes(res.status)) {
-      console.warn(`[API] Server backend (port 8000) belum berjalan (status ${res.status}). Menggunakan mode simulasi data lokal.`);
-      return handleMockFallback(endpoint, options);
-    }
-
-    const data = await res.json().catch(() => ({}));
+    const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      if (res.status === 404) {
-        console.warn(`[API] Endpoint 404 di ${url}. Menggunakan mode simulasi data lokal.`);
-        return handleMockFallback(endpoint, options);
-      }
-      const error = new Error(data.message || 'Terjadi kesalahan pada server');
+      const error = new Error(data?.message || 'Layanan kampus sedang tidak tersedia. Silakan coba lagi.');
       error.status = res.status;
       error.data = data;
       throw error;
     }
 
+    if (!data) throw new Error('Respons layanan kampus tidak valid. Silakan coba lagi.');
+
     return data;
   } catch (err) {
-    // If backend server is not running / connection refused, use mock simulation
-    const isNetworkError =
-      err.name === 'TypeError' ||
-      err.message?.includes('Failed to fetch') ||
-      [404, 500, 502, 503, 504].includes(err.status);
-
-    if (isNetworkError) {
-      console.warn(`[API] Backend tidak merespon di ${url}. Menggunakan mode simulasi data lokal.`);
+    const isNetworkError = err.name === 'TypeError';
+    if (allowDemo && (isNetworkError || [404, 500, 502, 503, 504].includes(err.status))) {
       return handleMockFallback(endpoint, options);
     }
+    if (isNetworkError) throw new Error('Tidak dapat terhubung ke layanan kampus. Silakan coba lagi.');
     throw err;
   }
 }
@@ -177,15 +170,6 @@ function handleMockFallback(endpoint, options) {
         token_type: 'Bearer',
         user: { id: 2, name: 'Mahasiswa Contoh', email: 'mahasiswa@example.com', role: 'mahasiswa' },
       };
-    } else if (email && password.length >= 6) {
-      // General dynamic user login
-      const role = email.includes('admin') ? 'admin' : 'mahasiswa';
-      return {
-        message: 'Login berhasil.',
-        token: `mock-token-${Date.now()}`,
-        token_type: 'Bearer',
-        user: { id: Date.now(), name: email.split('@')[0], email, role },
-      };
     } else {
       const error = new Error('Email atau password salah.');
       error.status = 401;
@@ -193,24 +177,15 @@ function handleMockFallback(endpoint, options) {
     }
   }
 
-  // 2. Auth Register
-  if (endpoint === '/api/auth/register' && options.method === 'POST') {
-    const body = JSON.parse(options.body);
-    return {
-      message: 'Registrasi berhasil.',
-      data: {
-        id: Date.now(),
-        name: body.name,
-        email: body.email,
-        role: 'mahasiswa',
-      },
-    };
+  if (!currentUser || (endpoint.startsWith('/api/admin/') && currentUser.role !== 'admin')) {
+    const error = new Error('Anda tidak memiliki akses.');
+    error.status = 403;
+    throw error;
   }
 
   // 3. Mahasiswa: Get My Reports
   if (endpoint === '/api/reports/my-reports' && (!options.method || options.method === 'GET')) {
-    const userId = currentUser ? currentUser.id : 2;
-    const myReports = reports.filter((r) => r.user_id === userId || !r.user_id);
+    const myReports = reports.filter((r) => r.user_id === currentUser.id);
     return {
       message: 'Daftar laporan berhasil diambil.',
       data: myReports,
@@ -220,7 +195,7 @@ function handleMockFallback(endpoint, options) {
   // 4. Mahasiswa: Create Report (POST /api/reports)
   if (endpoint === '/api/reports' && options.method === 'POST') {
     const formData = options.body;
-    let photoUrl = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80';
+    let photoUrl = null;
 
     if (formData instanceof FormData) {
       const file = formData.get('photo');
@@ -231,7 +206,9 @@ function handleMockFallback(endpoint, options) {
 
     const newReport = {
       id: Date.now(),
-      user_id: currentUser ? currentUser.id : 2,
+      user_id: currentUser.id,
+      type: formData.get('type') || 'facility',
+      urgency: formData.get('urgency') || DEFAULT_URGENCY,
       category: formData instanceof FormData ? formData.get('category') : formData.category,
       gedung: formData instanceof FormData ? formData.get('gedung') : formData.gedung,
       lantai: formData instanceof FormData ? formData.get('lantai') : formData.lantai,
@@ -241,20 +218,38 @@ function handleMockFallback(endpoint, options) {
       status: 'Diajukan',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-      user: {
-        id: currentUser ? currentUser.id : 2,
-        name: currentUser ? currentUser.name : 'Mahasiswa Contoh',
-        email: currentUser ? currentUser.email : 'mahasiswa@example.com',
-      },
+      user: { id: currentUser.id, name: currentUser.name, email: currentUser.email },
     };
 
     const updated = [newReport, ...reports];
     saveStoredMockReports(updated);
 
     return {
-      message: 'Laporan berhasil dibuat.',
+      message: 'Laporan demo tersimpan di browser ini.',
       data: newReport,
     };
+  }
+
+  const complaintRoute = endpoint.match(/^\/api\/reports\/(\d+)$/);
+  if (complaintRoute && ['PATCH', 'DELETE'].includes(options.method)) {
+    const report = reports.find((item) => item.id === Number(complaintRoute[1]));
+    const isOwner = currentUser.role === 'mahasiswa' && report?.user_id === currentUser.id;
+    if (!report || !isOwner || !canManageComplaint(report)) {
+      const status = !report ? 404 : !isOwner ? 403 : 422;
+      const error = new Error('Keluhan ini tidak dapat diubah atau dibatalkan.');
+      error.status = status;
+      throw error;
+    }
+
+    if (options.method === 'DELETE') {
+      saveStoredMockReports(reports.filter((item) => item.id !== report.id));
+      return { message: 'Keluhan demo berhasil dibatalkan.' };
+    }
+
+    const { category, description, urgency } = JSON.parse(options.body);
+    Object.assign(report, { category, description, urgency, updated_at: new Date().toISOString() });
+    saveStoredMockReports(reports);
+    return { message: 'Keluhan demo berhasil diperbarui.', data: report };
   }
 
   // 5. Admin: Get all reports (GET /api/admin/reports)
@@ -286,13 +281,15 @@ function handleMockFallback(endpoint, options) {
 
     const reportIndex = reports.findIndex((r) => r.id === reportId);
     if (reportIndex !== -1) {
-      reports[reportIndex].status = body.status;
-      reports[reportIndex].updated_at = new Date().toISOString();
+      const report = reports[reportIndex];
+      if (Object.hasOwn(body, 'status')) report.status = body.status;
+      if (Object.hasOwn(body, 'admin_note')) report.admin_note = body.admin_note;
+      report.updated_at = new Date().toISOString();
       saveStoredMockReports(reports);
 
       return {
-        message: 'Status laporan berhasil diperbarui.',
-        data: reports[reportIndex],
+        message: 'Perubahan laporan demo tersimpan di browser ini.',
+        data: report,
       };
     } else {
       const error = new Error('Laporan tidak ditemukan.');
@@ -307,11 +304,11 @@ function handleMockFallback(endpoint, options) {
 
 export const api = {
   // Auth
-  login: (credentials) =>
+  login: (credentials, allowDemo = false) =>
     request('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
-    }),
+    }, allowDemo),
 
   register: (payload) =>
     request('/api/auth/register', {
@@ -331,6 +328,13 @@ export const api = {
       body: formData,
     }),
 
+  updateComplaint: (id, changes) => request(`/api/reports/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(changes),
+  }),
+
+  cancelComplaint: (id) => request(`/api/reports/${id}`, { method: 'DELETE' }),
+
   // Admin Reports
   getAllReports: (filters = {}) => {
     const params = new URLSearchParams();
@@ -342,9 +346,9 @@ export const api = {
     });
   },
 
-  updateReportStatus: (id, status) =>
+  updateReportStatus: (id, changes) =>
     request(`/api/admin/reports/${id}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(changes),
     }),
 };
