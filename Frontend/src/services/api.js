@@ -103,7 +103,7 @@ function saveStoredMockReports(reports) {
 async function request(endpoint, options = {}, allowDemo = false) {
   const token = localStorage.getItem('silafas_token');
   const demoMode = localStorage.getItem('silafas_demo_mode') === 'true';
-  if (demoMode && token?.startsWith('mock-token-') && /^\/api\//.test(endpoint) && endpoint !== '/api/admin/users' && !/^\/api\/admin\/users\/\d+$/.test(endpoint)) {
+  if (demoMode && token?.startsWith('mock-token-') && /^\/api\//.test(endpoint)) {
     return handleMockFallback(endpoint, options);
   }
 
