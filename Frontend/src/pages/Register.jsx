@@ -53,7 +53,7 @@ export function Register() {
         nim: formData.nim.trim(),
         password: formData.password,
         password_confirmation: formData.password_confirmation,
-      });
+      }, true);
       showToast(res.message || 'Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.', res.demo ? 'info' : 'success');
       navigate('/login', { state: { nim: formData.nim.trim() } });
     } catch (err) {

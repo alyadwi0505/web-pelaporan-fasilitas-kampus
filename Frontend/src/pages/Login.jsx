@@ -42,7 +42,7 @@ export function Login() {
 
     setLoading(true);
     try {
-      const user = await login(nim.trim(), password);
+      const user = await login(nim.trim(), password, true);
       showToast(`Selamat datang kembali, ${user.name}!`, 'success');
       if (user.role === 'admin') {
         navigate('/admin');

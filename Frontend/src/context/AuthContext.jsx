@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
     const res = await api.login({ nim, password }, allowDemo);
     const authToken = res.token;
     const userData = res.user;
+    if (res.demo) localStorage.setItem('silafas_demo_mode', 'true');
 
     localStorage.setItem('silafas_token', authToken);
     localStorage.setItem('silafas_user', JSON.stringify(userData));
@@ -56,6 +57,7 @@ export function AuthProvider({ children }) {
     analytics.reset();
     localStorage.removeItem('silafas_token');
     localStorage.removeItem('silafas_user');
+    localStorage.removeItem('silafas_demo_mode');
     setToken(null);
     setUser(null);
   };

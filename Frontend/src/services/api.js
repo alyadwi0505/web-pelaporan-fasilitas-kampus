@@ -102,7 +102,8 @@ function saveStoredMockReports(reports) {
 // Request helper with token header
 async function request(endpoint, options = {}, allowDemo = false) {
   const token = localStorage.getItem('silafas_token');
-  if (token?.startsWith('mock-token-') && /^\/api\/(reports|admin\/reports)(\/|\?|$)/.test(endpoint)) {
+  const demoMode = localStorage.getItem('silafas_demo_mode') === 'true';
+  if (demoMode && token?.startsWith('mock-token-') && /^\/api\//.test(endpoint)) {
     return handleMockFallback(endpoint, options);
   }
 
@@ -128,6 +129,9 @@ async function request(endpoint, options = {}, allowDemo = false) {
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
+      if (allowDemo && [404, 405, 500, 502, 503, 504].includes(res.status) && ['/api/auth/register', '/api/auth/login'].includes(endpoint)) {
+        return { ...handleMockFallback(endpoint, options), demo: true };
+      }
       const validationMessage = data?.errors
         ? Object.values(data.errors).flat().join(' ')
         : null;
