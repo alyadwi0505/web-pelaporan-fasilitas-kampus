@@ -103,7 +103,7 @@ function saveStoredMockReports(reports) {
 async function request(endpoint, options = {}, allowDemo = false) {
   const token = localStorage.getItem('silafas_token');
   const demoMode = localStorage.getItem('silafas_demo_mode') === 'true';
-  if (demoMode && token?.startsWith('mock-token-') && /^\/api\//.test(endpoint)) {
+  if (demoMode && token?.startsWith('mock-token-') && /^\/api\//.test(endpoint) && endpoint !== '/api/admin/users' && !/^\/api\/admin\/users\/\d+$/.test(endpoint)) {
     return handleMockFallback(endpoint, options);
   }
 
@@ -170,7 +170,7 @@ function handleMockFallback(endpoint, options) {
       error.status = 422;
       throw error;
     }
-    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email, role: 'mahasiswa' };
+    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email || '', role: 'mahasiswa', created_at: new Date().toISOString() };
     localStorage.setItem('silafas_mock_users', JSON.stringify([...users, user]));
     localStorage.setItem(`silafas_mock_password_${body.nim}`, body.password);
     return { message: 'Pendaftaran demo berhasil. Silakan masuk dengan NIM dan kata sandi yang dibuat.', data: user, demo: true };
@@ -189,7 +189,7 @@ function handleMockFallback(endpoint, options) {
       error.status = 422;
       throw error;
     }
-    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email, role: 'mahasiswa' };
+    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email || '', role: 'mahasiswa', created_at: new Date().toISOString() };
     localStorage.setItem('silafas_mock_users', JSON.stringify([...users, user]));
     localStorage.setItem(`silafas_mock_password_${body.nim}`, body.password);
     return { message: 'Pendaftaran demo berhasil. Silakan masuk dengan NIM dan kata sandi yang dibuat.', data: user, demo: true };
@@ -207,6 +207,7 @@ function handleMockFallback(endpoint, options) {
       return {
         message: 'Login berhasil.',
         token: `mock-token-mhs-${registeredUser.id}`,
+        demo: true,
         token_type: 'Bearer',
         user: registeredUser,
       };
@@ -217,6 +218,7 @@ function handleMockFallback(endpoint, options) {
         message: 'Login berhasil.',
         token: 'mock-token-admin-12345',
         token_type: 'Bearer',
+        demo: true,
         user: { id: 1, name: 'Admin Kampus', email: 'admin@example.com', role: 'admin' },
       };
     } else if ((loginId === 'mahasiswa@example.com' || loginId === '202601001') && password === 'Mahasiswa123!') {
@@ -224,6 +226,7 @@ function handleMockFallback(endpoint, options) {
         message: 'Login berhasil.',
         token: 'mock-token-mhs-67890',
         token_type: 'Bearer',
+        demo: true,
         user: { id: 2, name: 'Mahasiswa Contoh', email: 'mahasiswa@example.com', role: 'mahasiswa' },
       };
     } else {
@@ -237,6 +240,30 @@ function handleMockFallback(endpoint, options) {
     const error = new Error('Anda tidak memiliki akses.');
     error.status = 403;
     throw error;
+  }
+
+  if (endpoint === '/api/admin/users' && (!options.method || options.method === 'GET')) {
+    const users = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    return { message: 'Daftar akun demo berhasil diambil.', data: users.map((item) => ({ ...item, reports_count: reports.filter((report) => report.user_id === item.id).length, created_at: item.created_at || new Date().toISOString() })) };
+  }
+
+  const adminUserRoute = endpoint.match(/^\/api\/admin\/users\/(\d+)$/);
+  if (adminUserRoute && options.method === 'PATCH') {
+    const users = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    const user = users.find((item) => item.id === Number(adminUserRoute[1]));
+    if (!user) throw Object.assign(new Error('Pengguna tidak ditemukan.'), { status: 404 });
+    Object.assign(user, JSON.parse(options.body));
+    localStorage.setItem('silafas_mock_users', JSON.stringify(users));
+    return { message: 'Data pengguna demo diperbarui.', data: user };
+  }
+  if (adminUserRoute && options.method === 'DELETE') {
+    const users = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    const user = users.find((item) => item.id === Number(adminUserRoute[1]));
+    if (!user) throw Object.assign(new Error('Pengguna tidak ditemukan.'), { status: 404 });
+    localStorage.setItem('silafas_mock_users', JSON.stringify(users.filter((item) => item.id !== user.id)));
+    localStorage.removeItem(`silafas_mock_password_${user.nim}`);
+    saveStoredMockReports(reports.filter((report) => report.user_id !== user.id));
+    return { message: 'Akun demo berhasil dihapus.' };
   }
 
   // 3. Mahasiswa: Get My Reports
