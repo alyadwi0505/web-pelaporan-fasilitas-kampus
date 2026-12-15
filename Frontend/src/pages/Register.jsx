@@ -2,17 +2,19 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { Building2, User, Mail, Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { User, Lock, ArrowRight, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export function Register() {
   const [formData, setFormData] = useState({
     name: '',
-    email: '',
+    nim: '',
     password: '',
     password_confirmation: '',
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
 
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -20,10 +22,10 @@ export function Register() {
   const validate = () => {
     const errs = {};
     if (!formData.name.trim()) errs.name = 'Nama lengkap wajib diisi.';
-    if (!formData.email.trim()) {
-      errs.email = 'Email wajib diisi.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      errs.email = 'Format email tidak valid.';
+    if (!formData.nim.trim()) {
+      errs.nim = 'NIM wajib diisi.';
+    } else if (!/^\d{8,15}$/.test(formData.nim.trim())) {
+      errs.nim = 'NIM harus berupa 8–15 angka.';
     }
 
     if (!formData.password) {
@@ -48,13 +50,14 @@ export function Register() {
     try {
       const res = await api.register({
         name: formData.name,
-        email: formData.email,
+        nim: formData.nim.trim(),
         password: formData.password,
+        password_confirmation: formData.password_confirmation,
       });
-      showToast(res.message || 'Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.', 'success');
-      navigate('/login');
+      showToast(res.message || 'Pendaftaran berhasil! Silakan masuk dengan akun baru Anda.', res.demo ? 'info' : 'success');
+      navigate('/login', { state: { nim: formData.nim.trim() } });
     } catch (err) {
-      showToast(err.message || 'Registrasi gagal. Coba gunakan email lain.', 'error');
+      showToast(err.message || 'Registrasi gagal. Periksa kembali data pendaftaranmu.', 'error');
     } finally {
       setLoading(false);
     }
@@ -97,7 +100,7 @@ export function Register() {
               margin: '0 auto 14px',
             }}
           >
-            <Building2 size={28} />
+            <img src="/silafas-logo.svg" alt="Logo SILAFAS" width="32" height="32" />
           </div>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)' }}>
             Daftar Akun Mahasiswa
@@ -125,31 +128,38 @@ export function Register() {
 
           <div className="form-group">
             <label className="form-label">
-              Alamat Email Kampus <span className="required">*</span>
+              NIM <span className="required">*</span>
             </label>
             <input
-              type="email"
-              className={`form-control ${errors.email ? 'error' : ''}`}
-              placeholder="fauzan@student.kampus.ac.id"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              type="text"
+              inputMode="numeric"
+              autoComplete="username"
+              className={`form-control ${errors.nim ? 'error' : ''}`}
+              placeholder="Contoh: 202601001"
+              value={formData.nim}
+              onChange={(e) => setFormData({ ...formData, nim: e.target.value.replace(/\D/g, '').slice(0, 15) })}
               disabled={loading}
             />
-            {errors.email && <div className="form-error-msg">{errors.email}</div>}
+            {errors.nim && <div className="form-error-msg">{errors.nim}</div>}
           </div>
 
           <div className="form-group">
             <label className="form-label">
               Kata Sandi <span className="required">*</span>
             </label>
-            <input
-              type="password"
-              className={`form-control ${errors.password ? 'error' : ''}`}
-              placeholder="Minimal 8 karakter"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              disabled={loading}
-            />
+            <div className="password-input-wrap">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                className={`form-control ${errors.password ? 'error' : ''}`}
+                placeholder="Minimal 8 karakter"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                disabled={loading}
+              />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}>
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             {errors.password && <div className="form-error-msg">{errors.password}</div>}
           </div>
 
@@ -157,14 +167,19 @@ export function Register() {
             <label className="form-label">
               Konfirmasi Kata Sandi <span className="required">*</span>
             </label>
-            <input
-              type="password"
-              className={`form-control ${errors.password_confirmation ? 'error' : ''}`}
-              placeholder="Ulangi kata sandi"
-              value={formData.password_confirmation}
-              onChange={(e) => setFormData({ ...formData, password_confirmation: e.target.value })}
-              disabled={loading}
-            />
+            <div className="password-input-wrap">
+              <input
+                type={showPasswordConfirmation ? 'text' : 'password'}
+                className={`form-control ${errors.password_confirmation ? 'error' : ''}`}
+                placeholder="Ulangi kata sandi"
+                value={formData.password_confirmation}
+                onChange={(e) => setFormData({ ...formData, password_confirmation: e.target.value })}
+                disabled={loading}
+              />
+              <button type="button" className="password-visibility-toggle" onClick={() => setShowPasswordConfirmation((visible) => !visible)} aria-label={showPasswordConfirmation ? 'Sembunyikan konfirmasi kata sandi' : 'Lihat konfirmasi kata sandi'}>
+                {showPasswordConfirmation ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             {errors.password_confirmation && (
               <div className="form-error-msg">{errors.password_confirmation}</div>
             )}

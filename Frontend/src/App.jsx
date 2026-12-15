@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
@@ -12,6 +12,7 @@ import { Register } from './pages/Register';
 import { StudentDashboard } from './pages/StudentDashboard';
 import { CreateReport } from './pages/CreateReport';
 import { AdminDashboard } from './pages/AdminDashboard';
+import { AdminUsers } from './pages/AdminUsers';
 import { NotFound } from './pages/NotFound';
 
 function DashboardLayout({ children, title }) {
@@ -100,8 +101,24 @@ export function App() {
               <Route
                 path="/admin"
                 element={
-                  <DashboardLayout title="Portal Administrasi & Sarana Kampus">
-                    <AdminDashboard />
+                  <DashboardLayout title="Ikhtisar Admin">
+                    <AdminDashboard view="overview" />
+                  </DashboardLayout>
+                }
+              />
+              <Route
+                path="/admin/reports"
+                element={
+                  <DashboardLayout title="Data Laporan">
+                    <AdminDashboard view="reports" />
+                  </DashboardLayout>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <DashboardLayout title="Pengguna">
+                    <AdminUsers />
                   </DashboardLayout>
                 }
               />

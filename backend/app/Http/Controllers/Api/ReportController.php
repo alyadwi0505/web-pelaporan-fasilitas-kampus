@@ -108,7 +108,7 @@ class ReportController extends Controller
             ->reports()
             ->latest()
             ->get()
-            ->map(fn(Report $report) => $this->formatReport($report, $request))
+            ->map(fn (Report $report) => $this->formatReport($report, $request))
             ->values();
 
         return response()->json([

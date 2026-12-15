@@ -10,10 +10,6 @@ import { UrgencyBadge } from '../components/reports/ReportUrgency';
 import { ReportDetailModal } from '../components/reports/ReportDetailModal';
 import { StatusChangeModal } from '../components/reports/StatusChangeModal';
 import {
-  FileText,
-  Clock,
-  Wrench,
-  CheckCircle2,
   Search,
   Eye,
   Edit,
@@ -31,7 +27,7 @@ const BUILDINGS = [
   'Auditorium Utama',
 ];
 
-export function AdminDashboard() {
+export function AdminDashboard({ view = 'overview' }) {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -71,6 +67,18 @@ export function AdminDashboard() {
   const diprosesCount = reports.filter((r) => r.status === 'Diproses').length;
   const selesaiCount = reports.filter((r) => r.status === 'Selesai').length;
 
+  const countBy = (key) => reports.reduce((counts, report) => {
+    const value = report[key] || 'Tidak dicantumkan';
+    counts[value] = (counts[value] || 0) + 1;
+    return counts;
+  }, {});
+  const buildingStats = Object.entries(countBy('gedung'))
+    .filter(([name]) => name !== 'Tidak dicantumkan')
+    .sort((a, b) => b[1] - a[1]);
+  const categoryStats = Object.entries(countBy('category')).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxBuildingCount = Math.max(1, ...buildingStats.map(([, count]) => count));
+  const maxCategoryCount = Math.max(1, ...categoryStats.map(([, count]) => count));
+
   // Search filter
   const searchLower = searchQuery.trim().toLowerCase();
   const filteredReports = reports.filter((r) => {
@@ -99,47 +107,12 @@ export function AdminDashboard() {
 
   return (
     <div className="page-container">
-      {/* Header Banner */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #1e293b, #0f172a)',
-          borderRadius: 'var(--radius-xl)',
-          padding: '28px 32px',
-          color: 'white',
-          marginBottom: '28px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '20px',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-        }}
-      >
+      <div className="admin-page-heading">
         <div>
-          <span
-            style={{
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              background: 'rgba(244, 63, 94, 0.2)',
-              color: '#fb7185',
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-full)',
-              display: 'inline-block',
-              marginBottom: '10px',
-            }}
-          >
-            Panel Administrator
-          </span>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-            Pengelolaan Laporan Kampus
-          </h1>
-          <p style={{ color: '#94a3b8', fontSize: '0.92rem', marginTop: '6px' }}>
-            Tinjau laporan mahasiswa dan perbarui status tindak lanjutnya.
-          </p>
+          <p className="admin-eyebrow">ADMINISTRASI KAMPUS</p>
+          <h1>Ringkasan laporan</h1>
+          <p className="admin-heading-description">Pantau laporan mahasiswa dan tindak lanjutnya.</p>
         </div>
-
         <button
           onClick={() => {
             setLoading(true);
@@ -147,55 +120,44 @@ export function AdminDashboard() {
           }}
           disabled={loading}
           className="btn btn-secondary"
-          style={{ background: 'rgba(255, 255, 255, 0.1)', color: 'white', borderColor: 'rgba(255, 255, 255, 0.2)' }}
         >
-          <RefreshCw size={16} /> Segarkan Data
+          <RefreshCw size={16} /> Segarkan
         </button>
       </div>
 
       {token?.startsWith('mock-token-') && (
-        <p className="report-demo-notice">Mode demo. Perubahan status hanya tersimpan di browser ini.</p>
+        <p className="report-demo-notice">Mode demo. Data hanya tersimpan di browser ini.</p>
       )}
 
-      {/* Stats Grid */}
-      <div className="stat-grid">
-        <StatCard
-          label="Total Aduan Masuk"
-          value={totalCount}
-          icon={FileText}
-          accentColor="#4f46e5"
-          iconBg="#eef2ff"
-        />
-        <StatCard
-          label="Menunggu Verifikasi"
-          value={diajukanCount}
-          icon={Clock}
-          accentColor="#f59e0b"
-          iconBg="#fffbeb"
-        />
-        <StatCard
-          label="Diverifikasi"
-          value={diverifikasiCount}
-          icon={Eye}
-          accentColor="#2563eb"
-          iconBg="#eff6ff"
-        />
-        <StatCard
-          label="Sedang Diproses"
-          value={diprosesCount}
-          icon={Wrench}
-          accentColor="#8b5cf6"
-          iconBg="#f5f3ff"
-        />
-        <StatCard
-          label="Selesai"
-          value={selesaiCount}
-          icon={CheckCircle2}
-          accentColor="#10b981"
-          iconBg="#ecfdf5"
-        />
-      </div>
+      {view === 'overview' && <>
+      <section className="admin-summary" aria-label="Ringkasan laporan">
+        <div className="admin-summary-item"><span>Total laporan</span><strong>{totalCount}</strong></div>
+        <div className="admin-summary-item"><span>Menunggu verifikasi</span><strong>{diajukanCount}</strong></div>
+        <div className="admin-summary-item"><span>Sedang ditangani</span><strong>{diverifikasiCount + diprosesCount}</strong></div>
+        <div className="admin-summary-item"><span>Selesai</span><strong>{selesaiCount}</strong></div>
+      </section>
 
+      <section className="admin-analytics-grid" aria-label="Analisis laporan">
+        <div className="admin-sheet-card">
+          <div className="admin-sheet-heading"><div><h2>Laporan per gedung</h2><p>Jumlah laporan fasilitas berdasarkan lokasi</p></div><span>GEDUNG</span></div>
+          {buildingStats.length ? <div className="admin-bars">
+            {buildingStats.map(([name, count]) => <div className="admin-bar-row" key={name}>
+              <span title={name}>{name}</span><div className="admin-bar-track"><i style={{ width: `${(count / maxBuildingCount) * 100}%` }} /></div><strong>{count}</strong>
+            </div>)}
+          </div> : <p className="admin-chart-empty">Belum ada data lokasi fasilitas.</p>}
+        </div>
+        <div className="admin-sheet-card">
+          <div className="admin-sheet-heading"><div><h2>Kategori terbanyak</h2><p>Jenis masalah yang paling sering dilaporkan</p></div><span>KATEGORI</span></div>
+          {categoryStats.length ? <div className="admin-bars">
+            {categoryStats.map(([name, count]) => <div className="admin-bar-row" key={name}>
+              <span title={name}>{name}</span><div className="admin-bar-track"><i style={{ width: `${(count / maxCategoryCount) * 100}%` }} /></div><strong>{count}</strong>
+            </div>)}
+          </div> : <p className="admin-chart-empty">Belum ada kategori laporan.</p>}
+        </div>
+      </section>
+      </>}
+
+      {view === 'reports' && <>
       {/* Filter and Search Bar */}
       <div className="card" style={{ marginBottom: '24px' }}>
         <div className="card-body" style={{ padding: '16px 20px' }}>
@@ -408,6 +370,10 @@ export function AdminDashboard() {
           </table>
         </div>
       </div>
+
+      </>}
+
+
 
       {/* Report Detail Modal */}
       <ReportDetailModal

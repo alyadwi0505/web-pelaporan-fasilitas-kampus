@@ -47,6 +47,10 @@
   }
 
   .login-campus-photo {
+    display: block;
+  }
+
+  .login-campus-photo {
     aspect-ratio: auto;
   }
 }

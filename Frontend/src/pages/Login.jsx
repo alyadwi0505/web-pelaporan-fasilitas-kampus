@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Building2, ArrowRight, ShieldCheck, GraduationCap, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, Eye, EyeOff } from 'lucide-react';
 import campusPhoto from '../assets/gedung-kampus.png';
 import './Login.css';
 
 export function Login() {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const [nim, setNim] = useState(location.state?.nim || '');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const { login } = useAuth();
   const { showToast } = useToast();
@@ -18,10 +20,10 @@ export function Login() {
 
   const validate = () => {
     const errs = {};
-    if (!email.trim()) {
-      errs.email = 'Email wajib diisi.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      errs.email = 'Format email tidak valid.';
+    if (!nim.trim()) {
+      errs.nim = 'NIM wajib diisi.';
+    } else if (!/^\d{8,15}$/.test(nim.trim())) {
+      errs.nim = 'NIM harus berupa 8–15 angka.';
     }
 
     if (!password) {
@@ -40,7 +42,7 @@ export function Login() {
 
     setLoading(true);
     try {
-      const user = await login(email, password);
+      const user = await login(nim.trim(), password);
       showToast(`Selamat datang kembali, ${user.name}!`, 'success');
       if (user.role === 'admin') {
         navigate('/admin');
@@ -49,32 +51,6 @@ export function Login() {
       }
     } catch (err) {
       showToast(err.message || 'Email atau password salah.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (role) => {
-    const creds =
-      role === 'admin'
-        ? { email: 'admin@example.com', password: 'Admin123!' }
-        : { email: 'mahasiswa@example.com', password: 'Mahasiswa123!' };
-
-    setEmail(creds.email);
-    setPassword(creds.password);
-    setErrors({});
-    setLoading(true);
-
-    try {
-      const user = await login(creds.email, creds.password, true);
-      showToast(`Login demo berhasil sebagai ${user.name}!`, 'success');
-      if (user.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/dashboard');
-      }
-    } catch (err) {
-      showToast(err.message || 'Login gagal.', 'error');
     } finally {
       setLoading(false);
     }
@@ -100,7 +76,7 @@ export function Login() {
                 boxShadow: '0 8px 16px rgba(79, 70, 229, 0.3)',
               }}
             >
-              <Building2 size={30} />
+              <img src="/silafas-logo.svg" alt="Logo SILAFAS" width="34" height="34" />
             </div>
             <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
               SILAFAS Kampus
@@ -114,31 +90,33 @@ export function Login() {
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label">
-                Alamat Email <span className="required">*</span>
+                NIM <span className="required">*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
-                  type="email"
-                  className={`form-control ${errors.email ? 'error' : ''}`}
-                  placeholder="nama@kampus.ac.id"
-                  value={email}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="username"
+                  className={`form-control ${errors.nim ? 'error' : ''}`}
+                  placeholder="Contoh: 202601001"
+                  value={nim}
                   onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (errors.email) setErrors({ ...errors, email: '' });
+                    setNim(e.target.value.replace(/\D/g, '').slice(0, 15));
+                    if (errors.nim) setErrors({ ...errors, nim: '' });
                   }}
                   disabled={loading}
                 />
               </div>
-              {errors.email && <div className="form-error-msg">{errors.email}</div>}
+              {errors.nim && <div className="form-error-msg">{errors.nim}</div>}
             </div>
 
             <div className="form-group">
               <label className="form-label">
                 Kata Sandi <span className="required">*</span>
               </label>
-              <div style={{ position: 'relative' }}>
+              <div className="password-input-wrap">
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   className={`form-control ${errors.password ? 'error' : ''}`}
                   placeholder="••••••••"
                   value={password}
@@ -148,6 +126,9 @@ export function Login() {
                   }}
                   disabled={loading}
                 />
+                <button type="button" className="password-visibility-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
               {errors.password && <div className="form-error-msg">{errors.password}</div>}
             </div>
@@ -169,33 +150,6 @@ export function Login() {
               )}
             </button>
           </form>
-
-          {/* Quick Demo Credentials */}
-          <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border-light)' }}>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', marginBottom: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Akun Percobaan Cepat (Demo):
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => handleQuickLogin('mahasiswa')}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-              >
-                <GraduationCap size={15} color="#0284c7" />
-                <span>Mahasiswa</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => handleQuickLogin('admin')}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-              >
-                <ShieldCheck size={15} color="#e11d48" />
-                <span>Admin</span>
-              </button>
-            </div>
-          </div>
 
           {/* Register Link */}
           <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>

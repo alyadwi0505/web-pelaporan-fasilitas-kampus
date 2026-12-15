@@ -16,6 +16,7 @@ const INITIAL_MOCK_REPORTS = [
     description: 'AC unit bagian tengah tidak dingin dan mengeluarkan tetesan air serta bunyi mendengung cukup keras saat perkuliahan.',
     photo_url: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=600&q=80',
     status: 'Diproses',
+    admin_note: 'Petugas fasilitas sudah dijadwalkan untuk memeriksa unit AC hari ini.',
     created_at: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
     updated_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
     user: {
@@ -34,6 +35,7 @@ const INITIAL_MOCK_REPORTS = [
     description: 'Proyektor LCD berkedip-kedip lalu mati total, kabel HDMI di meja dosen juga longgar.',
     photo_url: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=600&q=80',
     status: 'Diverifikasi',
+    admin_note: 'Laporan telah diperiksa dan diteruskan ke bagian sarana prasarana.',
     created_at: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(),
     updated_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
     user: {
@@ -126,7 +128,10 @@ async function request(endpoint, options = {}, allowDemo = false) {
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      const error = new Error(data?.message || 'Layanan kampus sedang tidak tersedia. Silakan coba lagi.');
+      const validationMessage = data?.errors
+        ? Object.values(data.errors).flat().join(' ')
+        : null;
+      const error = new Error(validationMessage || data?.message || `Layanan kampus merespons dengan status ${res.status}.`);
       error.status = res.status;
       error.data = data;
       throw error;
@@ -137,8 +142,14 @@ async function request(endpoint, options = {}, allowDemo = false) {
     return data;
   } catch (err) {
     const isNetworkError = err.name === 'TypeError';
-    if (allowDemo && (isNetworkError || [404, 500, 502, 503, 504].includes(err.status))) {
-      return handleMockFallback(endpoint, options);
+    if (allowDemo && (isNetworkError || [404, 500, 502, 503, 504].includes(err.status)) && ['/api/auth/register', '/api/auth/login'].includes(endpoint)) {
+      return {
+        ...handleMockFallback(endpoint, options),
+        demo: true,
+      };
+    }
+    if (isNetworkError && ['/api/auth/register', '/api/auth/login'].includes(endpoint)) {
+      throw new Error('Backend Laravel belum terhubung. Jalankan Laravel di http://127.0.0.1:8000 lalu coba lagi.');
     }
     if (isNetworkError) throw new Error('Tidak dapat terhubung ke layanan kampus. Silakan coba lagi.');
     throw err;
@@ -147,23 +158,64 @@ async function request(endpoint, options = {}, allowDemo = false) {
 
 // Mock fallback logic
 function handleMockFallback(endpoint, options) {
+  if (endpoint === '/api/auth/register' && options.method === 'POST') {
+    const body = JSON.parse(options.body);
+    const users = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    if (users.some((user) => user.nim === body.nim)) {
+      const error = new Error('NIM sudah terdaftar.');
+      error.status = 422;
+      throw error;
+    }
+    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email, role: 'mahasiswa' };
+    localStorage.setItem('silafas_mock_users', JSON.stringify([...users, user]));
+    localStorage.setItem(`silafas_mock_password_${body.nim}`, body.password);
+    return { message: 'Pendaftaran demo berhasil. Silakan masuk dengan NIM dan kata sandi yang dibuat.', data: user, demo: true };
+  }
+
   const userStr = localStorage.getItem('silafas_user');
   const currentUser = userStr ? JSON.parse(userStr) : null;
   const reports = getStoredMockReports();
 
+  // Demo-only registration when Laravel is not available.
+  if (endpoint === '/api/auth/register' && options.method === 'POST') {
+    const body = JSON.parse(options.body);
+    const users = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    if (users.some((user) => user.nim === body.nim)) {
+      const error = new Error('NIM sudah terdaftar.');
+      error.status = 422;
+      throw error;
+    }
+    const user = { id: Date.now(), name: body.name, nim: body.nim, email: body.email, role: 'mahasiswa' };
+    localStorage.setItem('silafas_mock_users', JSON.stringify([...users, user]));
+    localStorage.setItem(`silafas_mock_password_${body.nim}`, body.password);
+    return { message: 'Pendaftaran demo berhasil. Silakan masuk dengan NIM dan kata sandi yang dibuat.', data: user, demo: true };
+  }
+
   // 1. Auth Login
   if (endpoint === '/api/auth/login' && options.method === 'POST') {
     const body = JSON.parse(options.body);
-    const { email, password } = body;
+    const { email, nim, password } = body;
+    const loginId = nim || email;
 
-    if (email === 'admin@example.com' && password === 'Admin123!') {
+    const registeredUsers = JSON.parse(localStorage.getItem('silafas_mock_users') || '[]');
+    const registeredUser = registeredUsers.find((user) => user.nim === loginId);
+    if (registeredUser && localStorage.getItem(`silafas_mock_password_${loginId}`) === password) {
+      return {
+        message: 'Login berhasil.',
+        token: `mock-token-mhs-${registeredUser.id}`,
+        token_type: 'Bearer',
+        user: registeredUser,
+      };
+    }
+
+    if ((loginId === 'admin@example.com' || loginId === '20260000') && password === 'Admin123!') {
       return {
         message: 'Login berhasil.',
         token: 'mock-token-admin-12345',
         token_type: 'Bearer',
         user: { id: 1, name: 'Admin Kampus', email: 'admin@example.com', role: 'admin' },
       };
-    } else if (email === 'mahasiswa@example.com' && password === 'Mahasiswa123!') {
+    } else if ((loginId === 'mahasiswa@example.com' || loginId === '202601001') && password === 'Mahasiswa123!') {
       return {
         message: 'Login berhasil.',
         token: 'mock-token-mhs-67890',
@@ -171,7 +223,7 @@ function handleMockFallback(endpoint, options) {
         user: { id: 2, name: 'Mahasiswa Contoh', email: 'mahasiswa@example.com', role: 'mahasiswa' },
       };
     } else {
-      const error = new Error('Email atau password salah.');
+      const error = new Error('NIM atau kata sandi salah.');
       error.status = 401;
       throw error;
     }
@@ -304,17 +356,34 @@ function handleMockFallback(endpoint, options) {
 
 export const api = {
   // Auth
-  login: (credentials, allowDemo = false) =>
-    request('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(credentials),
-    }, allowDemo),
-
-  register: (payload) =>
-    request('/api/auth/register', {
+  login: (credentials, allowDemo = false) => {
+    const payload = credentials.nim
+      ? { nim: credentials.nim, password: credentials.password }
+      : credentials;
+    return request('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    }, allowDemo).catch((error) => {
+      if (allowDemo && !localStorage.getItem('silafas_token') && (error.status === 404 || error.status >= 500 || /Backend Laravel belum terhubung/.test(error.message))) {
+        return handleMockFallback('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+      throw error;
+    });
+  },
+
+  register: (payload, allowDemo = false) => {
+    const options = {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    };
+    if (allowDemo && !localStorage.getItem('silafas_token')) {
+      return request('/api/auth/register', options, true);
+    }
+    return request('/api/auth/register', options);
+  },
 
   // Student Reports
   getMyReports: () =>
@@ -334,6 +403,11 @@ export const api = {
   }),
 
   cancelComplaint: (id) => request(`/api/reports/${id}`, { method: 'DELETE' }),
+
+  // Admin Users
+  getAllUsers: () => request('/api/admin/users', { method: 'GET' }),
+  updateUser: (id, changes) => request(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
+  deleteUser: (id) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
 
   // Admin Reports
   getAllReports: (filters = {}) => {

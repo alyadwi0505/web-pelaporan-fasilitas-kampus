@@ -4,7 +4,8 @@ import {
   LayoutDashboard,
   PlusCircle,
   ShieldCheck,
-  Building2,
+  ClipboardList,
+  Users,
   LogOut,
   X,
 } from 'lucide-react';
@@ -37,7 +38,7 @@ export function Sidebar({ isOpen, onClose }) {
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-logo-icon">
-            <Building2 size={22} />
+            <img src="/silafas-logo.svg" alt="" width="26" height="26" />
           </div>
           <div className="sidebar-brand">
             <h1>SILAFAS</h1>
@@ -62,11 +63,28 @@ export function Sidebar({ isOpen, onClose }) {
             <>
               <NavLink
                 to="/admin"
+                end
                 className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                 onClick={onClose}
               >
-                <ShieldCheck size={19} />
-                <span>Kelola Laporan</span>
+                <LayoutDashboard size={19} />
+                <span>Ikhtisar</span>
+              </NavLink>
+              <NavLink
+                to="/admin/reports"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                onClick={onClose}
+              >
+                <ClipboardList size={19} />
+                <span>Data Laporan</span>
+              </NavLink>
+              <NavLink
+                to="/admin/users"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                onClick={onClose}
+              >
+                <Users size={19} />
+                <span>Pengguna</span>
               </NavLink>
             </>
           ) : (

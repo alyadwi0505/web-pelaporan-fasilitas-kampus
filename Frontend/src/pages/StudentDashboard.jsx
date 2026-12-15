@@ -21,6 +21,8 @@ import {
   MapPin,
   Calendar,
   RefreshCw,
+  Bell,
+  MessageSquareText,
 } from 'lucide-react';
 
 export function StudentDashboard() {
@@ -30,6 +32,7 @@ export function StudentDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedReport, setSelectedReport] = useState(null);
   const [complaintAction, setComplaintAction] = useState(null);
+  const [updatesOnly, setUpdatesOnly] = useState(false);
 
   const { user, token } = useAuth();
   const { showToast } = useToast();
@@ -70,8 +73,10 @@ export function StudentDashboard() {
     const matchStatus = statusFilter === 'Semua' || r.status === statusFilter;
     const matchSearch = [REPORT_TYPES[r.type || 'facility'], r.category, reportLocation(r), r.description]
       .some((text) => text?.toLowerCase().includes(search));
-    return matchStatus && matchSearch;
+    const matchUpdates = !updatesOnly || Boolean(r.admin_note?.trim());
+    return matchStatus && matchSearch && matchUpdates;
   });
+  const updatedReports = reports.filter((report) => Boolean(report.admin_note?.trim()));
 
   const formatDate = (dateString) => {
     if (!dateString) return '-';
@@ -183,6 +188,41 @@ export function StudentDashboard() {
         />
       </div>
 
+      {updatedReports.length > 0 && (
+        <section className="card" aria-labelledby="report-updates-title" style={{ marginBottom: '24px', borderLeft: '4px solid var(--primary-600)' }}>
+          <div className="card-body" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+              <span style={{ display: 'grid', placeItems: 'center', width: '40px', height: '40px', flexShrink: 0, borderRadius: 'var(--radius-md)', background: 'var(--primary-50)', color: 'var(--primary-700)' }}>
+                <Bell size={19} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="report-updates-title" style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>Pembaruan dari admin</h2>
+                <p style={{ marginTop: '4px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                  {updatedReports.length} laporan memiliki catatan tindak lanjut terbaru.
+                </p>
+              </div>
+            </div>
+            <button className={`btn ${updatesOnly ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={updatesOnly} onClick={() => setUpdatesOnly((value) => !value)}>
+              <MessageSquareText size={16} aria-hidden="true" />
+              {updatesOnly ? 'Tampilkan semua laporan' : 'Lihat pembaruan'}
+            </button>
+          </div>
+          {!updatesOnly && (
+            <div style={{ display: 'grid', gap: '8px', padding: '0 20px 16px' }}>
+              {updatedReports.slice(0, 2).map((report) => (
+                <button key={report.id} type="button" onClick={() => setSelectedReport(report)} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', textAlign: 'left', padding: '12px', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', background: 'var(--bg-subtle)', color: 'var(--text-main)', cursor: 'pointer' }}>
+                  <MessageSquareText size={16} style={{ marginTop: '2px', flexShrink: 0, color: 'var(--primary-700)' }} aria-hidden="true" />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700 }}>#{report.id} · {report.category} — {REPORT_STATUSES[report.status]?.label || report.status}</span>
+                    <span style={{ display: '-webkit-box', marginTop: '4px', color: 'var(--text-muted)', fontSize: '0.84rem', lineHeight: 1.45, WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{report.admin_note}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="card" style={{ marginBottom: '24px' }}>
         <div className="card-body" style={{ padding: '16px 20px' }}>
@@ -274,7 +314,7 @@ export function StudentDashboard() {
               Tidak ada laporan ditemukan
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '20px' }}>
-              {searchQuery || statusFilter !== 'Semua'
+              {searchQuery || statusFilter !== 'Semua' || updatesOnly
                 ? 'Tidak ada laporan yang cocok dengan kriteria pencarian Anda.'
                 : 'Anda belum pernah mengirimkan laporan kampus.'}
             </p>

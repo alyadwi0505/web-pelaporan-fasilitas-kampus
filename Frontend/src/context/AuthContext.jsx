@@ -30,8 +30,8 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = async (email, password, allowDemo = false) => {
-    const res = await api.login({ email, password }, allowDemo);
+  const login = async (nim, password, allowDemo = false) => {
+    const res = await api.login({ nim, password }, allowDemo);
     const authToken = res.token;
     const userData = res.user;
 
