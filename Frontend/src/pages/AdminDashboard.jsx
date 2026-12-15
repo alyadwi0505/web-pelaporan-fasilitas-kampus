@@ -13,6 +13,7 @@ import {
   Search,
   Eye,
   Edit,
+  Trash2,
   RefreshCw,
 } from 'lucide-react';
 
@@ -58,6 +59,19 @@ export function AdminDashboard({ view = 'overview' }) {
 
   const handleStatusUpdated = (updatedReport) => {
     setReports((prev) => prev.map((r) => (r.id === updatedReport.id ? { ...r, ...updatedReport } : r)));
+  };
+
+  const handleDeleteReport = async (report) => {
+    const label = report.category || `#${report.id}`;
+    if (!window.confirm(`Hapus laporan “${label}” secara permanen? Tindakan ini tidak dapat dibatalkan.`)) return;
+    try {
+      const response = await api.deleteReport(report.id);
+      setReports((previous) => previous.filter((item) => item.id !== report.id));
+      if (detailModalReport?.id === report.id) setDetailModalReport(null);
+      showToast(response.message || 'Laporan berhasil dihapus.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Gagal menghapus laporan.', 'error');
+    }
   };
 
   // Stats computation
@@ -353,6 +367,13 @@ export function AdminDashboard({ view = 'overview' }) {
                           title="Lihat detail laporan"
                         >
                           <Eye size={14} /> Detail
+                        </button>
+                        <button
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleDeleteReport(report)}
+                          title="Hapus laporan"
+                        >
+                          <Trash2 size={14} /> Hapus
                         </button>
                         <button
                           className="btn btn-primary btn-sm"

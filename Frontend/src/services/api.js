@@ -356,6 +356,14 @@ function handleMockFallback(endpoint, options) {
     };
   }
 
+  const adminReportDelete = endpoint.match(/^\/api\/admin\/reports\/(\d+)$/);
+  if (adminReportDelete && options.method === 'DELETE') {
+    const report = reports.find((item) => item.id === Number(adminReportDelete[1]));
+    if (!report) throw Object.assign(new Error('Laporan tidak ditemukan.'), { status: 404 });
+    saveStoredMockReports(reports.filter((item) => item.id !== report.id));
+    return { message: 'Laporan demo berhasil dihapus.' };
+  }
+
   // 6. Admin: Update status (PATCH /api/admin/reports/:id/status)
   if (endpoint.includes('/api/admin/reports/') && endpoint.endsWith('/status') && options.method === 'PATCH') {
     const parts = endpoint.split('/');
@@ -441,6 +449,7 @@ export const api = {
   deleteUser: (id) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
 
   // Admin Reports
+  deleteReport: (id) => request(`/api/admin/reports/${id}`, { method: 'DELETE' }),
   getAllReports: (filters = {}) => {
     const params = new URLSearchParams();
     if (filters.status) params.append('status', filters.status);

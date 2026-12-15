@@ -41,6 +41,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/users/{id}', [AdminUserController::class, 'update'])->whereNumber('id');
         Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->whereNumber('id');
         Route::get('/reports', [AdminReportController::class, 'index']);
+        Route::delete('/reports/{id}', [AdminReportController::class, 'destroy'])->whereNumber('id');
         Route::patch('/reports/{id}/status', [AdminReportController::class, 'updateStatus']);
     });
 });

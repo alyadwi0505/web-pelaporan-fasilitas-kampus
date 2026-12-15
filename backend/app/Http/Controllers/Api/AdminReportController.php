@@ -50,6 +50,18 @@ class AdminReportController extends Controller
         ]);
     }
 
+    public function destroy(int $id): JsonResponse
+    {
+        $report = Report::query()->find($id);
+        if (! $report) {
+            return response()->json(['message' => 'Laporan tidak ditemukan.'], 404);
+        }
+
+        $report->delete();
+
+        return response()->json(['message' => 'Laporan berhasil dihapus.']);
+    }
+
     public function updateStatus(Request $request, int $id): JsonResponse
     {
         $validator = Validator::make($request->all(), [
